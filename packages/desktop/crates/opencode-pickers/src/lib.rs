@@ -17,6 +17,7 @@ mod chrome;
 pub mod dialog;
 pub mod drawer;
 pub mod effort;
+mod facts;
 pub mod flyout;
 pub mod go_badge;
 pub mod go_meter;

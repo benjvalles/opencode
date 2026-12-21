@@ -19,6 +19,8 @@ use super::{FAVORITES, FREE, Item, Kind, ModelAction, PickerHost, RECENT};
 
 /// A row's name (`settings-row-title`): 13 / 16 at 440.
 const ROW: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0);
+/// The model's provider, context, abilities and reasoning under its name: 11 / 14 at 440.
+const DETAIL: TextStyle = TextStyle::new(11.0, 440.0).lh(14.0);
 /// A provider's name (`settings-models-group-title`): 13 / 16 at 530.
 const GROUP: TextStyle = TextStyle::new(13.0, 530.0).lh(16.0);
 /// `button-v2` normal: 13 / 20 at 530.
@@ -179,6 +181,22 @@ fn provider_inner(s: &dyn provider_ops::ProviderOps, p: &Pal, items: &[Item], se
             |card, (i, item)| {
                 let pick = item.key.clone();
                 let starred = s.pickers().prefs.is_favorite(&item.key);
+                // What the model is, under its name: the tooltip the drawer never had (`ModelList`
+                // passes `mobile`, disabling it at `select-dialog.tsx:203-208`).
+                let details = s.pickers().catalog.models.find_first_key(&item.key).map(|model| {
+                    let facts = crate::facts::facts(s.pickers(), model);
+                    let abilities = facts.abilities();
+                    let mut line = facts.summary;
+                    if !abilities.is_empty() {
+                        line.push_str(" · ");
+                        line.push_str(&abilities.join(", "));
+                    }
+                    if facts.reasoning {
+                        line.push_str(" · ");
+                        line.push_str(opencode_i18n::t!("model.tooltip.reasoning.allowed"));
+                    }
+                    line
+                });
                 let corners = [if i == 0 { 8.0 } else { 0.0 }, if i == 0 { 8.0 } else { 0.0 }, if i + 1 == n { 8.0 } else { 0.0 }, if i + 1 == n { 8.0 } else { 0.0 }];
                 let opt = s.wire_pick(
                     with_prefixed_key("option-", item.key.as_str(), |k| row().key(k))
@@ -194,13 +212,17 @@ fn provider_inner(s: &dyn provider_ops::ProviderOps, p: &Pal, items: &[Item], se
                     pick,
                 );
                 let mut opt = opt
-                    .child(row().key("name").grow(1.0).shrink().min_w(0.0).gap(6.0).center_y()
-                        .child(text(item.label.clone()).font(ROW).color(p.text).truncate().shrink().min_w(0.0))
-                        // The drawer leaves Favorites out, so every favorite shows its star here.
-                        .children(starred.then(|| super::dialog::favorite_star(p))))
+                    .child(col().key("name").grow(1.0).shrink().min_w(0.0).gap(2.0).center_y()
+                        .child(row().w_full().min_w(0.0).gap(6.0).center_y()
+                            .child(text(item.label.clone()).font(ROW).color(p.text).truncate().shrink().min_w(0.0))
+                            // The drawer leaves Favorites out, so every favorite shows its star here.
+                            .children(starred.then(|| super::dialog::favorite_star(p))))
+                        .children(details.clone().map(|line| text(line).font(DETAIL).color(p.muted).truncate().min_w(0.0))))
                     .children((item.key == selected).then(|| icon(&ic::CHECK, 14.0).color(p.icon)));
                 if starred {
                     opt = opt.description_static(opencode_i18n::t!("rune.model.favorited"));
+                } else if let Some(line) = details {
+                    opt = opt.description(line);
                 }
                 card.child(opt).children((i + 1 < n).then(|| el().h(0.5).mx(12.0).fill(p.border)))
             },

@@ -13,6 +13,7 @@ const FLAG_LATEST: u8 = 1 << 2;
 const FLAG_PAID: u8 = 1 << 3;
 const FLAG_TOOLS: u8 = 1 << 4;
 const FLAG_IS_SPEED: u8 = 1 << 5;
+const FLAG_REASONING: u8 = 1 << 6;
 
 /// Which server protocol transports audio (`packages/core/src/session/model-request.ts`
 /// `AUDIO_APIS`). Chat Completions rejects it even on models that advertise audio.
@@ -59,8 +60,9 @@ impl AudioRoute {
     }
 }
 
-/// Compact `u8` bitmask of a model's native input modalities in Desktop's order
-/// (`text`, `image`, `pdf`, `audio`, `video`; `details.tsx:13`).
+/// Compact `u8` bitmask of a model's native modalities in Desktop's order
+/// (`text`, `image`, `pdf`, `audio`, `video`; `details.tsx:13`), for both what it reads
+/// (`Model::inputs`) and what it produces (`Model::outputs`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct ModelInputs(u8);
 
@@ -342,6 +344,9 @@ pub struct Model {
     /// What it reads, in Desktop's order (text, image, pdf, audio, video), packed into a `u8`
     /// bitmask: the flyout's summary under its efforts (`details.tsx:32-43`).
     pub inputs: ModelInputs,
+    /// What it produces, in the same order and bitmask as [`inputs`](Self::inputs): the details'
+    /// per-modality Input/Output rows (`details.tsx:35`).
+    pub outputs: ModelInputs,
     audio_route: AudioRoute,
     flags: u8,
 }
@@ -387,6 +392,7 @@ impl Model {
             released: 0,
             colon,
             inputs: ModelInputs::EMPTY,
+            outputs: ModelInputs::EMPTY,
             audio_route: AudioRoute::Unsupported,
             flags: 0,
         }
@@ -452,6 +458,15 @@ impl Model {
     #[inline]
     pub const fn with_tools(mut self, v: bool) -> Self { self.flags = set_bit(self.flags, FLAG_TOOLS, v); self }
 
+    /// Whether the model reasons before answering: a reasoning field on its wire, or selectable
+    /// reasoning variants other than a disabled-only `none` (`global-sync/utils.ts:88-91`).
+    #[inline]
+    pub const fn reasoning(&self) -> bool { self.flags & FLAG_REASONING != 0 }
+    #[inline]
+    pub fn set_reasoning(&mut self, v: bool) { self.set_flag(FLAG_REASONING, v); }
+    #[inline]
+    pub const fn with_reasoning(mut self, v: bool) -> Self { self.flags = set_bit(self.flags, FLAG_REASONING, v); self }
+
     /// True when this entry is another catalog model served faster or slower (`experimental.speed`),
     /// so model lists and settings show the base model once instead of listing speeds separately.
     #[inline]
@@ -506,6 +521,12 @@ impl Model {
     #[inline]
     pub const fn with_inputs(mut self, inputs: ModelInputs) -> Self {
         self.inputs = inputs;
+        self
+    }
+
+    #[inline]
+    pub const fn with_outputs(mut self, outputs: ModelInputs) -> Self {
+        self.outputs = outputs;
         self
     }
 

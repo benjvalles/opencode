@@ -94,6 +94,17 @@ fn preset_row_hash(
     for sp in d.offered {
         (sp.id.as_str(), sp.faster, sp.factor.map(f64::to_bits)).hash(&mut h);
     }
+    // The hover help names the provider, context, modalities, reasoning and tools; a catalog
+    // refresh can change any of them without changing the row's key.
+    (
+        d.r.model.group.as_str(),
+        pk.catalog.limits.get(&d.r.model.key).copied(),
+        d.r.model.inputs,
+        d.r.model.outputs,
+        d.r.model.reasoning(),
+        d.r.model.tools(),
+    )
+        .hash(&mut h);
     (mark, h.finish())
 }
 
@@ -151,6 +162,9 @@ fn preset_row_inner(
         }
         name_group = name_group.child(tag);
     }
+    // The old picker's tooltip hung off the model's name (`Tooltip` around its title span,
+    // `select-dialog.tsx:203-208`), not the whole row.
+    name_group = crate::facts::help(name_group, pk, d.r.model);
 
     let fav_label = if is_preset {
         opencode_i18n::t!("model.presets.unfavorite")

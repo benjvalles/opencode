@@ -180,14 +180,13 @@ fn view_inner(s: &dyn flyout_ops::FlyoutOps, p: &Pal) -> Option<El> {
     let fav_spec = flyout_ops::ItemSpec { lit, id: "effort-favorite", role: "menuitem", checked: None, label: favorite, end: keycaps(p, fav_caps, fav_lit) };
     list = list.child(s.item(p, fav_spec, flyout_ops::ItemAction::ToggleFavorite { key }));
     list = list.child(separator(p, "details-separator"));
-    let context = pk.catalog.limits.get(&model.key).copied().unwrap_or(0);
-    let summary = opencode_i18n::t!("model.details.summary", provider = &*model.group, context = compact(context));
-    flyout_w = flyout_w.max(2.0 * (12.0 + MENU.inset) + measure(&summary, STATS));
+    let facts = super::facts::facts(pk, model);
+    flyout_w = flyout_w.max(2.0 * (12.0 + MENU.inset) + measure(&facts.summary, STATS));
     let max_w = rune::memo::layout("picker-model-scrim")
         .filter(|r| r[2] > 0.0)
         .map_or(MAX_W, |r| MAX_W.min((r[2] - 2.0 * MARGIN).max(0.0)));
     let flyout_w = flyout_w.ceil().clamp(W.min(max_w), max_w);
-    list = list.child(details(p, model, summary));
+    list = list.child(details(p, facts));
     let mut menu = s.wire_menu(
         s.surface(p, opencode_i18n::t!("ui.promptInput.chooseVariant"))
             .w(flyout_w)
@@ -312,25 +311,10 @@ fn keycaps(p: &Pal, caps: Vec<String>, lit: bool) -> El {
 
 /// `ModelDetails` compact and standalone (`details.tsx:150-172`): its provider and context
 /// window, then what it reads and whether it calls tools, 12 pt in, 8 above and below.
-fn details(p: &Pal, model: &super::Model, summary: String) -> El {
-    let abilities: Vec<&str> = model.inputs.iter().map(|i| match i {
-        "text" => opencode_i18n::t!("model.details.input.text"),
-        "image" => opencode_i18n::t!("model.details.input.image"),
-        "pdf" => opencode_i18n::t!("model.details.input.pdf"),
-        "audio" => opencode_i18n::t!("model.details.input.audio"),
-        _ => opencode_i18n::t!("model.details.input.video"),
-    }).chain(model.tools().then(|| opencode_i18n::t!("model.details.tools"))).collect();
+fn details(p: &Pal, facts: super::facts::Facts) -> El {
+    let abilities = facts.abilities();
     // `select-dialog.css:229-231` (`padding: 2px` on `[data-scrollable]`) + `details.tsx:151` (`px-3 py-2`).
     col().key("effort-details").w_full().px(12.0 + MENU.inset).py(8.0)
-        .child(text(summary).key("summary").font(STATS).color(p.muted).wrap())
+        .child(text(facts.summary).key("summary").font(STATS).color(p.muted).wrap())
         .children((!abilities.is_empty()).then(|| text(abilities.join(", ")).key("abilities").font(STATS).color(p.muted).wrap()))
-}
-
-/// A token count as `Intl.NumberFormat`'s compact notation with no fractions, truncated:
-/// 200K, 1M.
-fn compact(n: u64) -> String {
-    [(1_000_000_000_000, "T"), (1_000_000_000, "B"), (1_000_000, "M"), (1_000, "K")]
-        .into_iter()
-        .find(|(at, _)| n >= *at)
-        .map_or_else(|| n.to_string(), |(at, unit)| format!("{}{unit}", n / at))
 }

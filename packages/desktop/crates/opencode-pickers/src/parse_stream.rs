@@ -380,10 +380,22 @@ impl<'de> de::Deserialize<'de> for WireModelInputs {
 }
 
 #[derive(Default)]
-struct WireCapabilities { inputs: ModelInputs, tools: bool }
+struct WireCapabilities { inputs: ModelInputs, outputs: ModelInputs, tools: bool }
 map_fields!('de, WireCapabilities, |map, out| {
     "input" => out.inputs = map.next_value::<WireModelInputs>()?.0,
+    "output" => out.outputs = map.next_value::<WireModelInputs>()?.0,
     "tools" => out.tools = map.next_value::<Atom<'de>>()?.as_bool().unwrap_or(false),
+});
+
+/// A reasoning wire field means the model reasons even with no selectable variants
+/// (`global-sync/utils.ts:88-91`).
+#[derive(Default)]
+struct WireCompatibility { reasoning: bool }
+map_fields!('de, WireCompatibility, |map, out| {
+    "reasoningField" => {
+        out.reasoning = true;
+        map.next_value::<StrictIgnored>()?;
+    },
 });
 
 #[derive(Default)]
@@ -492,6 +504,7 @@ struct WireModel {
     default_variant: Option<String>,
     released: Option<f64>,
     capabilities: WireCapabilities,
+    compatibility: WireCompatibility,
     package: Option<String>,
     cost: WireCost,
     context_limit: Option<u64>,
@@ -528,6 +541,7 @@ impl<'de> de::DeserializeSeed<'de> for WireModelSeed {
                         "variants" => m.variants = map.next_value_seed(WireVariantsSeed(self.0))?,
                         "time" => m.released = map.next_value::<WireTime>()?.0,
                         "capabilities" => m.capabilities = map.next_value::<WireCapabilities>()?,
+                        "compatibility" => m.compatibility = map.next_value::<WireCompatibility>()?,
                         "package" => m.package = map.next_value::<Atom<'de>>()?.into_string(),
                         "cost" => m.cost = map.next_value::<WireCost>()?,
                         "limit" => m.context_limit = map.next_value::<WireLimit>()?.0,
@@ -629,6 +643,9 @@ impl<'de> Visitor<'de> for ModelsVisitor<'_> {
                 })
             });
 
+            // A reasoning wire field, or variants other than a disabled-only `none`
+            // (`global-sync/utils.ts:88-91`). Read before the match moves `variants`.
+            let reasoning = entry.compatibility.reasoning || entry.variants.iter().any(|v| v != "none");
             let listed_idx = match self.mode {
                 ModelParseMode::Live { names, .. } => {
                     if !entry.disabled && !entry.deprecated {
@@ -646,6 +663,8 @@ impl<'de> Visitor<'de> for ModelsVisitor<'_> {
                             .with_latest(latest)
                             .with_released(entry.released.map_or(0, |r| r as i64))
                             .with_inputs(entry.capabilities.inputs)
+                            .with_outputs(entry.capabilities.outputs)
+                            .with_reasoning(reasoning)
                             .with_audio_package(entry.package.as_deref())
                             .with_tools(entry.capabilities.tools);
                         let idx = models.len();
@@ -670,6 +689,8 @@ impl<'de> Visitor<'de> for ModelsVisitor<'_> {
                         .with_default_variant(entry.default_variant.as_deref())
                         .with_released(entry.released.map_or(0, |r| r as i64))
                         .with_inputs(entry.capabilities.inputs)
+                        .with_outputs(entry.capabilities.outputs)
+                        .with_reasoning(reasoning)
                         .with_audio_package(entry.package.as_deref())
                         .with_tools(entry.capabilities.tools);
                     let idx = models.len();
