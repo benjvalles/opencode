@@ -1,5 +1,9 @@
 SET UTF-8
 FLAG UTF-8
+# Homógrafos sin tilde que se prohíben aunque los afijos los generen (por
+# ejemplo `ademas`, conjugación del verbo raro `ademar`, frente al adverbio
+# `además`). Se marcan con el flag `!` en el .dic.
+FORBIDDENWORD !
 TRY aeroinsctldumpbgfvhzóíjáqéñxyúükwAEROINSCTLDUMPBGFVHZÓÍJÁQÉÑXYÚÜKW
 REP 20
 REP ás az
