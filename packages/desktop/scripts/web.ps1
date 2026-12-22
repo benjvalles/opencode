@@ -10,6 +10,11 @@
   The OpenCode server must allow the page's origin: a page on http://localhost:<any> or
   http://127.0.0.1:<any> always is. A page anywhere else needs `opencode serve --cors <origin>`.
 
+  Set OPENCODE_RUNE_VERSION (or OPENCODE_VERSION, forwarded below) and
+  OPENCODE_RUNE_BUILD_CHANNEL=stable (or OPENCODE_CHANNEL=latest) to the current release, the
+  newest entry in the repository CHANGELOG.md, so the page reports the real version and channel
+  instead of 0.0.1 / dev.
+
   Needs: rustup's wasm32-unknown-unknown target, wasm-bindgen-cli at the Cargo.lock version
   (cargo install wasm-bindgen-cli --version <v> --locked), Bun or Node.js 18+ for the build's steps
   (scripts/web-*.mjs; a CI runner has Node), optional Binaryen wasm-opt (on PATH, WASM_OPT, or
@@ -24,6 +29,7 @@
   pwsh scripts/web.ps1 -NoServe             # build only (CI)
   pwsh scripts/web.ps1 -NoBuild             # serve the last build
   pwsh scripts/web.ps1 -SkipCargo           # package what cargo last built (a build run elsewhere)
+  $env:OPENCODE_VERSION='<x.y.z>'; $env:OPENCODE_CHANNEL='latest'; pwsh scripts/web.ps1  # name the current release in the page
   pwsh scripts/web.ps1 -SkipCargo -Names -Out <dir>   # the same, keeping function names for a profile
   pwsh scripts/web.ps1 -Check               # cargo check the app for the web, and that it names no std clock (before a push)
   pwsh scripts/web.ps1 -Check -Cargo <wrapper.ps1>   # the same through a cargo wrapper script

@@ -86,6 +86,17 @@ To scaffold a new Psychoscript JS plugin (`plugins/<id>/`) or decoupled Rust fea
 | **Local macOS `.app`** (`~/Applications/OpenCode (Rune).app`) | `apps/desktop/scripts/dev.sh` (or `--release`) |
 | **Browser `wasm32`/WebGPU** (`apps/web`) | `pwsh scripts/web.ps1` |
 
+> **Version every build:** use the current release, the newest `## v…` entry in the repository [`CHANGELOG.md`](../../CHANGELOG.md), with no local suffix and its matching channel:
+>
+> ```sh
+> # Web bundle (from packages/desktop)
+> OPENCODE_RUNE_VERSION=<version> OPENCODE_RUNE_BUILD_CHANNEL=stable pwsh scripts/web.ps1 -NoServe
+> # CLI with the Web UI embedded (from the repository root)
+> OPENCODE_VERSION=<version> OPENCODE_CHANNEL=latest bun run --cwd packages/cli build --single
+> ```
+>
+> `scripts/web.ps1` also forwards `OPENCODE_VERSION`. Without a version a local build reports `0.0.1` / `dev`.
+
 > **Release builds:** `--profile release` is what ships — fat LTO, one codegen unit, plus the PGO profiles in `apps/desktop/pgo/` via `pwsh apps/desktop/scripts/release.ps1` (Windows x64) and `apps/desktop/scripts/build-app.sh` (Apple Silicon macOS). A plain `cargo build --release` omits the PGO profile and takes 25–60 minutes and ~10 GB RAM for one `rustc`. Use `--profile release-quick` or `--profile release-thin` for fast optimized iteration ([docs/fast-builds.md](docs/fast-builds.md)).
 
 ## Architecture
