@@ -537,6 +537,7 @@ pub(crate) fn asked(data: &PermissionAskedData) -> PermissionRequest {
         action: data.action,
         resources: data.resources,
         save: data.save,
+        config: data.config,
         metadata: data.metadata,
         source: data.source,
         message: data.message,
@@ -1542,7 +1543,8 @@ impl Inner {
             return matches!(name, "left" | "right" | "h" | "l" | "tab" | "shift+tab" | "return" | "escape");
         }
         let saves = request.info.save.as_ref().is_some_and(|save| !save.is_empty());
-        let choices = current.choices(saves);
+        let config = request.info.config.as_ref().is_some_and(|rules| !rules.is_empty());
+        let choices = current.choices(saves, config);
         match name {
             "tab" | "right" | "l" => current.shift(true, &choices),
             "shift+tab" | "left" | "h" => current.shift(false, &choices),

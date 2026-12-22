@@ -61,7 +61,7 @@ const layer = Layer.effect(
 
     const target = Effect.fn("FileWrite.target")(function* (file: string, context: FileAccess.Invocation) {
       const target = yield* access.resolve({ path: file, kind: "file" })
-      yield* access.authorizeExternal([target], context)
+      yield* access.authorizeExternal([target], context, undefined, "edit")
       return target
     })
 
@@ -74,6 +74,11 @@ const layer = Layer.effect(
         action: "edit",
         resources: [target.resource],
         save: [FileAccess.always(target)],
+        config: FileAccess.configRules({
+          access: "edit",
+          resource: target.resource,
+          external: target.externalDirectory ? [target.externalDirectory.resource] : undefined,
+        }),
         metadata: preview ? { files: [preview] } : undefined,
         ...Permission.invocation(context),
       })

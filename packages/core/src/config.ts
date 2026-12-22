@@ -7,6 +7,7 @@ import { isRecord } from "@opencode/util/record"
 import { applyEdits, modify, type ParseError, parse } from "jsonc-parser"
 import { Context, Effect, FiberHandle, FiberMap, Layer, Option, PubSub, Ref, Schema, Semaphore, Stream } from "effect"
 import { Directory, Document, Info, type Patch, type Entry, Event } from "@opencode/schema/config"
+import { Permission } from "@opencode/schema/permission"
 import { App } from "./app.js"
 import { Credential } from "./credential.js"
 import { FlagResolve } from "./flag/resolve.js"
@@ -66,6 +67,11 @@ export interface Interface {
   /** Updates supported global config fields while preserving unrelated JSONC content. */
   readonly update?: (patch: Patch) => Effect.Effect<void, FSUtil.Error>
   /**
+   * Appends permission rules to the project's root config, creating `opencode.json` when neither it nor
+   * `opencode.jsonc` exists. Preserves unrelated JSONC content and reloads the config.
+   */
+  readonly updateProjectPermissions?: (rules: Permission.Ruleset) => Effect.Effect<AbsolutePath, FSUtil.Error>
+  /**
    * Replaces, or clears with `undefined`, the document an integration connection contributes. It loads right after
    * managed policies: its settings layer below remote, user, and project config, while its policies outrank theirs.
    * Changing it reloads config like any other source.
@@ -123,6 +129,11 @@ export const testLayer = (
         changes: () => Stream.fromPubSub(updates),
         setEntries: (next) => Ref.set(entries, next),
         emitChange: (update) => PubSub.publish(updates, update).pipe(Effect.asVoid),
+        updateProjectPermissions: (rules) =>
+          Ref.update(entries, (current) => [
+            ...current,
+            new Document({ type: "document", info: new Info({ permissions: rules }) }),
+          ]).pipe(Effect.as(AbsolutePath.make("/project/opencode.json"))),
         integration: (integrationID, document) =>
           Ref.update(integrations, (current) => {
             // Like config, keeps the document it holds when handed a deep-equal one.
@@ -583,6 +594,29 @@ export const layer = (options?: Options) =>
         (effect) => updateLock.withPermit(effect),
       )
 
+      const updateProjectPermissions = Effect.fn("Config.updateProjectPermissions")(
+        function* (rules: Permission.Ruleset) {
+          // Only the project root: the same candidates Config discovers there, in load order.
+          const candidates = ConfigDiscovery.names.map((name) => path.join(location.project.directory, name))
+          const filepath = (yield* Effect.filter(candidates, fs.isFile)).at(-1) ?? candidates[0]!
+          const current = (yield* fs.readFileStringSafe(filepath)) ?? "{}\n"
+          const text = current.trim() ? current : "{}\n"
+          const updated = yield* Effect.try({
+            try: () => appendPermissionRules(text, rules),
+            catch: (cause) => new FSUtil.FileSystemError({ method: "config.updateProjectPermissions", cause }),
+          })
+          if (updated !== text) {
+            yield* fs.writeWithDirs(filepath, updated.endsWith("\n") ? updated : `${updated}\n`)
+            yield* reload().pipe(
+              Effect.provide(context),
+              Effect.catchCause((cause) => Effect.logError("failed to reload config", { cause })),
+            )
+          }
+          return AbsolutePath.make(filepath)
+        },
+        (effect) => updateLock.withPermit(effect),
+      )
+
       return Service.of({
         entries: Effect.fnUntraced(function* () {
           return configs
@@ -594,6 +628,7 @@ export const layer = (options?: Options) =>
           }),
         changes: () => Stream.fromPubSub(updates),
         update,
+        updateProjectPermissions,
         integration: Effect.fn("Config.integration")(
           function* (integrationID, document) {
             if (!isDeepStrictEqual(integrations.get(integrationID), document)) {
@@ -644,6 +679,32 @@ export function configured(options?: Options) {
 }
 
 export const node = configured()
+
+/** Appends rules the config does not already carry to the canonical `permissions` array, keeping JSONC text intact. */
+function appendPermissionRules(text: string, rules: Permission.Ruleset) {
+  if (!rules.length) return text
+  const errors: ParseError[] = []
+  const parsed: unknown = parse(text, errors, { allowTrailingComma: true })
+  if (errors.length) throw new Error("The project config is not valid JSONC")
+  if (parsed !== undefined && !isRecord(parsed)) throw new Error("The project config root is not an object")
+  const current = isRecord(parsed) ? parsed.permissions : undefined
+  if (current !== undefined && !Array.isArray(current)) throw new Error("The project permissions setting is not an array")
+  const existing: readonly unknown[] = Array.isArray(current) ? current : []
+  const fresh = rules.filter(
+    (rule) =>
+      !existing.some(
+        (item) =>
+          isRecord(item) &&
+          item.action === rule.action &&
+          item.resource === rule.resource &&
+          item.effect === rule.effect,
+      ),
+  )
+  return fresh.reduce(
+    (next, rule, index) => editConfigJson(next, ["permissions", existing.length + index], rule),
+    text,
+  )
+}
 
 function applyPatch(text: string, patch: Patch) {
   const withShell = patch.shell !== undefined ? editConfigJson(text, ["shell"], patch.shell ?? undefined) : text
@@ -743,14 +804,20 @@ function pruneEmptyObjectPath(text: string, [rootKey, childKey]: readonly [strin
   return remaining.length === 0 ? editConfigJson(withoutChild, [rootKey], undefined) : withoutChild
 }
 
-function editConfigJson(text: string, jsonPath: string[], value: unknown) {
+function editConfigJson(text: string, jsonPath: (string | number)[], value: unknown) {
   if (value === undefined && !hasConfigPath(text, jsonPath)) return text
   return applyEdits(text, modify(text, jsonPath, value, { formattingOptions: { tabSize: 2, insertSpaces: true } }))
 }
 
-function hasConfigPath(text: string, jsonPath: string[]) {
+function hasConfigPath(text: string, jsonPath: (string | number)[]) {
   let current: unknown = parse(text, [], { allowTrailingComma: true })
   for (const segment of jsonPath) {
+    if (Array.isArray(current)) {
+      const index = typeof segment === "number" ? segment : Number(segment)
+      if (!Number.isInteger(index) || index < 0 || index >= current.length) return false
+      current = current[index]
+      continue
+    }
     if (!isRecord(current) || !Object.hasOwn(current, segment)) return false
     current = current[segment]
   }

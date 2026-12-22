@@ -645,6 +645,7 @@ fn face_inner(s: &dyn face_ops::PermFaceOps, p: &Pal) -> Option<Vec<El>> {
             message,
             input,
             can_save,
+            can_save_config,
             automation,
             ..
         },
@@ -695,11 +696,12 @@ fn face_inner(s: &dyn face_ops::PermFaceOps, p: &Pal) -> Option<Vec<El>> {
         if live { s.wire_answer(b, std::rc::Rc::clone(&bound), decision) } else { b }
     };
     let deny = answer("perm-deny", t!("ui.permission.deny"), Variant::Neutral, "reject");
-    let approve = if !can_save {
-        let label = if automation.is_some() { t!("rune.permission.allowAutomation") } else { t!("ui.permission.allowOnce") };
-        answer("perm-once", label, Variant::Submit, "once")
+    let once_label = if automation.is_some() { t!("rune.permission.allowAutomation") } else { t!("ui.permission.allowOnce") };
+    let approve = if !can_save && !can_save_config {
+        answer("perm-once", once_label, Variant::Submit, "once")
     } else {
-        let main = answer("perm-always", t!("ui.permission.allowAlways"), Variant::Submit, "always");
+        // Allow once stays the default action; the menu carries the durable choices.
+        let main = answer("perm-once", once_label, Variant::Submit, "once");
         let mut arrow = permission_split_arrow(p, live);
         if live {
             arrow = s.permission_menu(&id, arrow);

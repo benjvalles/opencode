@@ -1,5 +1,6 @@
 import path from "path"
 import fs from "fs/promises"
+import { parse as parseJsonc } from "jsonc-parser"
 import { describe, expect, test } from "bun:test"
 import { Duration, Arbitrary, Clock, Context, Effect, Fiber, Layer, Logger, Schema, Stream, Tracer } from "effect"
 import { TestClock } from "effect/testing"
@@ -2508,6 +2509,48 @@ describe("Config", () => {
           expect(sleeps.total()).toBe(before)
           expect(refreshes).toBe(1)
         }).pipe(Effect.provide(layer), Effect.provideService(Clock.Clock, sleeps.clock))
+      }),
+    ),
+  )
+
+  it.live("appends permission rules to the project's root config and creates one when absent", () =>
+    Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
+      Effect.flatMap((tmp) => {
+        const global = path.join(tmp.path, "global")
+        const project = path.join(tmp.path, "project")
+        const jsonc = path.join(project, "opencode.jsonc")
+        const json = path.join(project, "opencode.json")
+        const rules = [
+          { action: "external_directory", resource: "/outside/*", effect: "allow" as const },
+          { action: "read", resource: "/outside/*", effect: "allow" as const },
+        ]
+        return Effect.promise(async () => {
+          await fs.mkdir(project, { recursive: true })
+          await fs.writeFile(jsonc, '{\n  // keep me\n  "model": "a/b"\n}\n')
+        }).pipe(
+          Effect.andThen(
+            Effect.gen(function* () {
+              const config = yield* Config.Service
+              const update = config.updateProjectPermissions
+              expect(update).toBeDefined()
+              expect(yield* update!(rules)).toBe(AbsolutePath.make(jsonc))
+              const text = yield* Effect.promise(() => fs.readFile(jsonc, "utf8"))
+              expect(text).toContain("// keep me")
+              expect(parseJsonc(text).permissions).toEqual(rules)
+
+              yield* update!(rules)
+              expect(parseJsonc(yield* Effect.promise(() => fs.readFile(jsonc, "utf8"))).permissions).toEqual(rules)
+
+              yield* Effect.promise(() => fs.rm(jsonc))
+              expect(yield* update!([{ action: "edit", resource: "src/*", effect: "allow" }])).toBe(
+                AbsolutePath.make(json),
+              )
+              expect(JSON.parse(yield* Effect.promise(() => fs.readFile(json, "utf8")))).toEqual({
+                permissions: [{ action: "edit", resource: "src/*", effect: "allow" }],
+              })
+            }).pipe(Effect.provide(testLayer(project, global))),
+          ),
+        )
       }),
     ),
   )

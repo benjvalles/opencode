@@ -60,6 +60,8 @@ export const registry = {
     "In the desktop and web app sidebar, select several sessions or tabs with shift-click and cmd/ctrl-click and act on them together: archive, delete, pin, mute, mark read, regenerate titles and close tabs.",
   env_secrets:
     "Store write-only environment secrets, inject them into shell commands and scrub them from tool output. Off by default in every build, including local and dev; opt in with OPENCODE_FLAGS=env_secrets or experimental.env_secrets: true.",
+  permission_config_save:
+    "Offer to add a permission prompt's rules to the project's opencode.json, so the same access stops asking.",
 } as const satisfies Record<string, string>
 export type Key = keyof typeof registry
 

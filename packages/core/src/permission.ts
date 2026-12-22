@@ -9,6 +9,7 @@ import type { Tool } from "@opencode/schema/tool"
 import { Bus } from "./bus.js"
 import { Config } from "./config.js"
 import { Environment } from "./environment/index.js"
+import { Flag } from "./flag.js"
 import { Location } from "./location.js"
 import { Machines } from "./machine/machines.js"
 import { ManagedPolicy } from "./managed-policy.js"
@@ -104,6 +105,14 @@ export class NotFoundError extends Schema.TaggedError<NotFoundError>()("Permissi
   requestID: ID,
 }) {}
 
+export class ConfigSaveError extends Schema.TaggedError<ConfigSaveError>()("Permission.ConfigSaveError", {
+  reason: Schema.String,
+}) {
+  override get message() {
+    return this.reason
+  }
+}
+
 export class AlreadyExistsError extends Schema.TaggedError<AlreadyExistsError>()("Permission.AlreadyExistsError", {
   requestID: ID,
 }) {
@@ -171,7 +180,7 @@ export interface Interface {
   readonly assertNotDenied: (input: AssertInput) => Effect.Effect<void, BlockedError | SessionErrors.NotFoundError>
   /** True only when the rules already allow the request; never asks the user. */
   readonly allows: (input: AssertInput) => Effect.Effect<boolean, SessionErrors.NotFoundError>
-  readonly reply: (input: ReplyInput) => Effect.Effect<void, NotFoundError>
+  readonly reply: (input: ReplyInput) => Effect.Effect<void, NotFoundError | ConfigSaveError>
   readonly get: (id: ID) => Effect.Effect<Request | undefined>
   readonly forSession: (sessionID: SessionSchema.ID) => Effect.Effect<ReadonlyArray<Request>>
   readonly list: () => Effect.Effect<ReadonlyArray<Request>>
@@ -195,6 +204,7 @@ const layer = Layer.effect(
   Effect.gen(function* () {
     const bus = yield* Bus.Service
     const config = yield* Config.Service
+    const flags = yield* Flag.Service
     const location = yield* Location.Service
     const agents = yield* Agent.Service
     const sessions = yield* SessionStore.Service
@@ -259,6 +269,8 @@ const layer = Layer.effect(
       const policy = ManagedPolicy.toolPolicy(statements, input, options)
       if (policy?.effect === "deny") return { effect: "deny" as const, message: policy.message, policy: base }
       const saveDenied = ManagedPolicy.saveDenied(statements, input, options)
+      const saveConfig =
+        input.config && !saveDenied && (yield* flags.enabled("permission_config_save")) ? input.config : undefined
       const effective = saveDenied ? base : PermissionPolicy.fallback(base, yield* savedPolicy())
       const effect = PermissionPolicy.evaluateAll(effective, input.action, input.resources, options)
       const event = yield* hooks.trigger("permission", "evaluate", {
@@ -273,7 +285,7 @@ const layer = Layer.effect(
       const unattended = yield* Unattended
       if (event.effect !== "deny" && policy?.effect === "ask") {
         if (unattended === undefined)
-          return { effect: "ask" as const, message: event.message, policy: effective, required: true }
+          return { effect: "ask" as const, message: event.message, policy: effective, required: true, config: saveConfig }
         return {
           effect: "deny" as const,
           message: `Permission ${input.action} needs approval, and nobody is present to give it`,
@@ -282,7 +294,7 @@ const layer = Layer.effect(
       }
       const save = saveDenied ? undefined : input.save
       if (event.effect !== "ask" || unattended === undefined)
-        return { effect: event.effect, message: event.message, policy: effective, save }
+        return { effect: event.effect, message: event.message, policy: effective, save, config: saveConfig }
       // When an evaluate hook downgraded `allow` to `ask`, unattended rules must explicitly allow the request
       // rather than inheriting the pre-hook `allow` from `effective`.
       const settled =
@@ -312,7 +324,12 @@ const layer = Layer.effect(
 
     function request(
       input: AssertInput,
-      result: { readonly message?: string; readonly required?: boolean; readonly save?: readonly string[] },
+      result: {
+        readonly message?: string
+        readonly required?: boolean
+        readonly save?: readonly string[]
+        readonly config?: Permission.Ruleset
+      },
     ): Request {
       const base = input.metadata && withoutUndefined(input.metadata)
       const metadata = result.required ? { ...base, required: true } : base
@@ -322,6 +339,7 @@ const layer = Layer.effect(
         action: input.action,
         resources: input.resources,
         save: result.save,
+        config: result.config,
         metadata,
         source: row(input.source),
         message: result.message,
@@ -396,6 +414,19 @@ const layer = Layer.effect(
         Effect.gen(function* () {
           const existing = pending.get(input.requestID)
           if (!existing) return yield* new NotFoundError({ requestID: input.requestID })
+          // Writing the project config can fail, so it happens before the request is announced as
+          // replied: a failure leaves the request pending for another decision.
+          if (input.reply === "config") {
+            const rules = existing.request.config
+            if (!rules?.length)
+              return yield* new ConfigSaveError({ reason: "This request has no rules to add to opencode.json" })
+            const update = config.updateProjectPermissions
+            if (!update)
+              return yield* new ConfigSaveError({ reason: "Project config updates are unavailable" })
+            yield* update(rules).pipe(
+              Effect.mapError((error) => new ConfigSaveError({ reason: error.message })),
+            )
+          }
           yield* bus.publish(Permission.Event.Replied, {
             sessionID: existing.request.sessionID,
             requestID: existing.request.id,
@@ -435,7 +466,9 @@ const layer = Layer.effect(
           }
           yield* Deferred.succeed(existing.deferred, undefined)
           pending.delete(input.requestID)
-          if (input.reply !== "always" || !existing.request.save?.length) return
+          const durable =
+            input.reply === "config" || (input.reply === "always" && (existing.request.save?.length ?? 0) > 0)
+          if (!durable) return
 
           for (const [id, item] of pending) {
             if (item.request.metadata?.required === true) continue
@@ -446,7 +479,7 @@ const layer = Layer.effect(
             yield* bus.publish(Permission.Event.Replied, {
               sessionID: item.request.sessionID,
               requestID: item.request.id,
-              reply: "always",
+              reply: input.reply,
             })
             yield* Deferred.succeed(item.deferred, undefined)
             pending.delete(id)
@@ -496,6 +529,7 @@ export const node = makeLocationNode({
     Bus.node,
     Config.node,
     Environment.node,
+    Flag.node,
     Location.node,
     Machines.node,
     Agent.node,

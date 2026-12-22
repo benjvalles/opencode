@@ -168,6 +168,7 @@ strict_map!('de, WirePermission, WirePermission(None), |map| {
     let mut message = String::new();
     let mut meta = PermissionMeta::default();
     let mut can_save = false;
+    let mut can_save_config = false;
 
     while let Some(k) = map.next_key::<KeyStr<'de>>()? {
         match &*k {
@@ -179,6 +180,7 @@ strict_map!('de, WirePermission, WirePermission(None), |map| {
             "message" => message = map.next_value::<StrictLenientString>()?.0.unwrap_or_default(),
             "metadata" => meta = map.next_value::<PermissionMeta>()?,
             "save" => can_save = map.next_value::<NonEmptySeq>()?.0,
+            "config" => can_save_config = map.next_value::<NonEmptySeq>()?.0,
             _ => {
                 map.next_value::<StrictIgnored>()?;
             }
@@ -212,6 +214,7 @@ strict_map!('de, WirePermission, WirePermission(None), |map| {
         message,
         input: input.map(Into::into),
         can_save,
+        can_save_config,
         automation: meta.automation.filter(|_| meta.unattended).map(|name| {
             PermissionAutomation {
                 name,

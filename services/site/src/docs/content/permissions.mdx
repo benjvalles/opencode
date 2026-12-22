@@ -276,11 +276,12 @@ permissions.
 
 When a rule resolves to `ask`, clients can reply with:
 
-| Choice       | Reply      | Result                                                               |
-| ------------ | ---------- | -------------------------------------------------------------------- |
-| Allow once   | `once`     | Approve only the pending request                                     |
-| Allow always | `always`   | Approve it and save the tool's proposed patterns for the project     |
-| Reject       | `reject`   | Reject it and every other pending permission request in that session |
+| Choice             | Reply    | Result                                                               |
+| ------------------ | -------- | -------------------------------------------------------------------- |
+| Allow once         | `once`   | Approve only the pending request                                     |
+| Allow always       | `always` | Approve it and save the tool's proposed patterns for the project     |
+| Add to opencode.json | `config` | Approve it and append the request's rules to the project's `opencode.json` |
+| Reject             | `reject` | Reject it and every other pending permission request in that session |
 
 For example, choosing **Allow always** for `git status --short` may save a
 shell prefix that covers later `git status` commands:
@@ -294,6 +295,13 @@ a configured `deny`. Tools choose the proposed saved pattern: some propose `*`,
 shell proposes command prefixes, web fetches propose the URL's site (such as
 `https://opencode.ai/*`), and skills and subagents propose their IDs.
 Review broad approvals and remove those no longer needed.
+
+**Add to opencode.json** writes the rules the request shows into the project's
+root `opencode.json` (or `opencode.jsonc` when that is the file present), keeping
+comments and unrelated settings. The request carries those rules, so each tool
+decides their scope: an external directory approval adds the directory boundary
+and the read or edit rule for it, while a read or edit approval covers the
+resource's directory.
 
 Clients may attach feedback when rejecting. Non-interactive clients must decide
 how to handle approval requests; configured `deny` rules always remain enforced.

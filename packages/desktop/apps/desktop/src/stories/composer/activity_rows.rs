@@ -135,6 +135,7 @@ fn open(s: &mut App, play: &mut Play<App>) {
             message: "Allow running cargo bench -p scanner?".into(),
             input: None,
             can_save: true,
+            can_save_config: false,
             automation: None,
             required: true,
         });

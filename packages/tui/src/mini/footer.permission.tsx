@@ -19,6 +19,7 @@ import {
   createPermissionBodyState,
   permissionAlwaysLines,
   permissionCancel,
+  permissionConfigLines,
   permissionEscape,
   permissionHover,
   permissionInfo,
@@ -166,18 +167,26 @@ export function RunPermissionBody(props: {
     },
   }))
   const opts = createMemo(() =>
-    permissionOptions(stage()).filter((option) => option !== "always" || (props.request.save?.length ?? 0) > 0),
+    permissionOptions(stage()).filter(
+      (option) =>
+        (option !== "always" || (props.request.save?.length ?? 0) > 0) &&
+        (option !== "config" || (props.request.config?.length ?? 0) > 0),
+    ),
   )
   const busy = createMemo(() => state().submitting)
   const controlsWidth = () => opts().reduce((total, option) => total + stringWidth(permissionLabel(option)) + 3, -1)
   const hint = () =>
     compact() && width() < 56
       ? "pgup/pgdn scroll"
-      : `${props.mono ? "left/right" : "⇆"} select  enter confirm  esc ${stage() === "always" ? "cancel" : "reject"}`
+      : `${props.mono ? "left/right" : "⇆"} select  enter confirm  esc ${stage() === "always" || stage() === "config" ? "cancel" : "reject"}`
   const inlineControls = () => controlsWidth() + stringWidth(hint()) + 1 <= width() - (compact() ? 0 : 5)
   const title = createMemo(() => {
     if (stage() === "always") {
       return "Always allow"
+    }
+
+    if (stage() === "config") {
+      return "Add to opencode.json"
     }
 
     if (stage() === "reject") {
@@ -492,9 +501,20 @@ export function RunPermissionBody(props: {
                   </Show>
                 </box>
               </Match>
-              <Match when={true}>
+              <Match when={stage() === "always"}>
                 <box width="100%" flexDirection="column" flexShrink={0} gap={compact() ? 0 : 1}>
                   <For each={permissionAlwaysLines(props.request)}>
+                    {(line) => (
+                      <text width="100%" fg={props.theme.text} wrapMode="word" flexShrink={0}>
+                        {line}
+                      </text>
+                    )}
+                  </For>
+                </box>
+              </Match>
+              <Match when={stage() === "config"}>
+                <box width="100%" flexDirection="column" flexShrink={0} gap={compact() ? 0 : 1}>
+                  <For each={permissionConfigLines(props.request)}>
                     {(line) => (
                       <text width="100%" fg={props.theme.text} wrapMode="word" flexShrink={0}>
                         {line}

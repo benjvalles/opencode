@@ -51,7 +51,7 @@ const hasSave = (
   item: ExternalDirectoryAuthorization,
 ): item is ExternalDirectoryAuthorization & { readonly save: string } => item.save !== undefined
 
-export function externalDirectoryRequest(targets: readonly Target[]) {
+export function externalDirectoryRequest(targets: readonly Target[], access?: "read" | "edit") {
   const external = Array.dedupeWith(
     targets.flatMap((target) => (target.externalDirectory ? [target.externalDirectory] : [])),
     (left, right) => left.resource === right.resource,
@@ -61,7 +61,40 @@ export function externalDirectoryRequest(targets: readonly Target[]) {
     action: "external_directory",
     resources: external.map((item) => item.resource),
     save: external.every(hasSave) ? external.map((item) => item.save) : undefined,
+    config: configRules({
+      access,
+      external: external.map((item) => item.resource),
+    }),
   }
+}
+
+/**
+ * Rules "Add to opencode.json" writes for one approval: the external gate when the target is outside,
+ * and the read/edit action scoped to the directory (the resource itself when it is already a glob).
+ */
+export function configRules(input: {
+  readonly access?: "read" | "edit"
+  readonly resource?: string
+  readonly external?: readonly string[]
+}): Permission.Ruleset | undefined {
+  const rules: Permission.Rule[] = []
+  for (const resource of input.external ?? []) {
+    rules.push({ action: "external_directory", resource, effect: "allow" })
+    if (input.access) rules.push({ action: input.access, resource: directoryPattern(resource), effect: "allow" })
+  }
+  if (input.access && input.resource && !input.external?.length)
+    rules.push({ action: input.access, resource: directoryPattern(input.resource), effect: "allow" })
+  const unique = Array.dedupeWith(rules, (left, right) => left.action === right.action && left.resource === right.resource)
+  return unique.length ? unique : undefined
+}
+
+/** The resource's directory with a trailing wildcard, keeping environment prefixes and existing globs. */
+export function directoryPattern(resource: string) {
+  if (/[*?]/.test(resource)) return resource
+  const normalized = resource.replace(/[\\/]+$/, "") || resource
+  const directory = path.posix.dirname(normalized)
+  if (directory === "." || directory === normalized) return resource
+  return `${directory.endsWith("/") ? directory : `${directory}/`}*`
 }
 
 /**
@@ -105,6 +138,7 @@ export interface Interface {
     targets: readonly Target[],
     context: Invocation,
     metadata?: Permission.AssertInput["metadata"],
+    access?: "read" | "edit",
   ) => Effect.Effect<void, Environment.Failed | Permission.Error | SessionErrors.NotFoundError>
   /** Resolve a read target and obtain external-directory approval before read approval. */
   readonly authorizeRead: (
@@ -380,8 +414,9 @@ const layer = Layer.effect(
       targets: readonly Target[],
       context: Invocation,
       metadata?: Permission.AssertInput["metadata"],
+      access?: "read" | "edit",
     ) {
-      const request = externalDirectoryRequest(targets)
+      const request = externalDirectoryRequest(targets, access)
       if (!request) return
       const toInput = (item: NonNullable<ReturnType<typeof externalDirectoryRequest>>) => ({
         ...item,
@@ -412,7 +447,7 @@ const layer = Layer.effect(
           (externalDirectory): Target => ({ ...target, externalDirectory }),
         ),
       )
-      const warmRequest = externalDirectoryRequest(warmed)
+      const warmRequest = externalDirectoryRequest(warmed, access)
       if (!warmRequest) return
       const warmInput = toInput(warmRequest)
       yield* preAllowed ? permission.assert(warmInput) : permission.assertNotDenied(warmInput)
@@ -437,11 +472,16 @@ const layer = Layer.effect(
           options.siblingOf.environment.path.dirname(options.siblingOf.absolute)
 
       // Filename recovery shares the directory approval, but checks the recovered file's own read rules.
-      if (!sibling) yield* authorizeExternal([target], context)
+      if (!sibling) yield* authorizeExternal([target], context, undefined, "read")
       yield* permission.assert({
         action: "read",
         resources: [target.resource],
         save: [always(target)],
+        config: configRules({
+          access: "read",
+          resource: target.resource,
+          external: target.externalDirectory ? [target.externalDirectory.resource] : undefined,
+        }),
         ...Permission.invocation(context),
       })
       return target

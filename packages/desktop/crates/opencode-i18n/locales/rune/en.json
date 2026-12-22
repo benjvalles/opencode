@@ -717,6 +717,7 @@
   "rune.office.engine.unavailable": "Office viewer unavailable",
   "rune.office.engine.retry": "Retry",
   "rune.office.engine.opening": "Opening document…",
+  "rune.permission.addToConfig": "Add to opencode.json",
   "rune.permission.allFiles": "All files (*)",
   "rune.permission.allResources": "All resources (*)",
   "rune.permission.allowAutomation": "Allow automation",

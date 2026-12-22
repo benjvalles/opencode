@@ -29,6 +29,7 @@ impl State {
             action: data.action.clone(),
             resources: data.resources.clone(),
             save: data.save.clone(),
+            config: data.config.clone(),
             metadata: data.metadata.clone(),
             source: data.source.clone(),
             message: data.message.clone(),

@@ -340,6 +340,7 @@ fn icon_tiles(s: &mut App, parent: &str) -> (Vec<Part>, Vec<NoticeKind>) {
         message: "Allow running cargo check --workspace?".into(),
         input: None,
         can_save: true,
+        can_save_config: false,
         automation: None,
         required: true,
     });
@@ -447,6 +448,7 @@ fn running_stack(s: &mut App, parent: &str) -> (Vec<Part>, Vec<NoticeKind>) {
         message: "Allow running cargo check --workspace?".into(),
         input: None,
         can_save: true,
+        can_save_config: false,
         automation: None,
         required: true,
     });
@@ -490,6 +492,7 @@ fn lifecycle_and_rhythm(s: &mut App, parent: &str) -> (Vec<Part>, Vec<NoticeKind
         message: "Allow running cargo check --workspace?".into(),
         input: None,
         can_save: true,
+        can_save_config: false,
         automation: None,
         required: true,
     });

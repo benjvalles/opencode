@@ -183,6 +183,13 @@ pub fn always_lines(action: &str, save: &[String]) -> Vec<String> {
         .collect()
 }
 
+/// The rules "Add to opencode.json" writes, as `(action, resource, effect)`.
+pub fn config_lines(rules: &[(&str, &str, &str)]) -> Vec<String> {
+    std::iter::once("Add to opencode.json:".to_owned())
+        .chain(rules.iter().map(|(action, resource, effect)| format!("- {action}: {resource} → {effect}")))
+        .collect()
+}
+
 /// The directory before the first wildcard, without trailing separators unless it is a root.
 fn wildcard_directory(value: &str) -> String {
     let Some(wildcard) = value.find('*') else { return value.to_owned() };

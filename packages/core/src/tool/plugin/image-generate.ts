@@ -326,7 +326,7 @@ export const Plugin = {
                 ...Permission.invocation(context),
               })
               if (target && stemProbe) {
-                yield* access.authorizeExternal([target, stemProbe], context)
+                yield* access.authorizeExternal([target, stemProbe], context, undefined, "edit")
                 yield* permission.assert({
                   action: "edit",
                   resources: [target.resource],

@@ -7,7 +7,7 @@ use opencode_api::generated::{
 };
 use opencode_local::cli_config::{DiffView as ConfigDiffView, Permissions};
 use opencode_store::State;
-pub use opencode_tui_ui::permission::{Presentation, always_lines, presentation};
+pub use opencode_tui_ui::permission::{Presentation, always_lines, config_lines, presentation};
 use opentui::widget::{DiffView, Textarea};
 
 use crate::prelude::*;
@@ -79,6 +79,7 @@ impl Drop for DeferredDisposer {
 enum Choice {
     Once,
     Always,
+    Config,
     Reject,
     /// Jump to the subagent that asked, leaving the request pending.
     View,
@@ -89,6 +90,7 @@ impl Choice {
         match self {
             Choice::Once => "Allow once",
             Choice::Always => "Always allow",
+            Choice::Config => "Add to opencode.json",
             Choice::Reject => "Reject",
             Choice::View => "View",
         }
@@ -440,6 +442,7 @@ impl Inner {
             }
             Choice::Once => PermissionReply::Once,
             Choice::Always => PermissionReply::Always,
+            Choice::Config => PermissionReply::Config,
             Choice::Reject => {
                 let child = tui
                     .data
@@ -551,6 +554,15 @@ impl Inner {
             lines_view(app, &always_lines(&request.action, request.save.as_deref().unwrap_or_default()), |index| {
                 if index == 0 { theme.text.muted } else { theme.text.base }
             })
+        } else if selected == Choice::Config {
+            let rules = request
+                .config
+                .as_deref()
+                .unwrap_or_default()
+                .iter()
+                .map(|rule| (rule.action.as_str(), rule.resource.as_str(), rule.effect.as_str()))
+                .collect::<Vec<_>>();
+            lines_view(app, &config_lines(&rules), |index| if index == 0 { theme.text.muted } else { theme.text.base })
         } else {
             presentation_body(tui, theme, request, &current)
         };
@@ -686,10 +698,15 @@ impl Inner {
 }
 
 fn choices(request: &PermissionRequest) -> Vec<Choice> {
-    if request.save.as_ref().is_some_and(|save| !save.is_empty()) {
-        return vec![Choice::Once, Choice::Always, Choice::Reject];
+    let mut choices = vec![Choice::Once];
+    if request.config.as_ref().is_some_and(|rules| !rules.is_empty()) {
+        choices.push(Choice::Config);
     }
-    vec![Choice::Once, Choice::Reject]
+    if request.save.as_ref().is_some_and(|save| !save.is_empty()) {
+        choices.push(Choice::Always);
+    }
+    choices.push(Choice::Reject);
+    choices
 }
 
 impl Inner {

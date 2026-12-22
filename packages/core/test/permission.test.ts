@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test"
 import { Cause, Deferred, Effect, Fiber, Layer, Schema } from "effect"
 import { Agent } from "@opencode/core/agent"
+import { App } from "@opencode/core/app"
 import { Config } from "@opencode/core/config"
 import { Database } from "@opencode/core/database/database"
+import { Flag } from "@opencode/core/flag"
 import { Document, Info } from "@opencode/schema/config"
 import { ConfigPolicy } from "@opencode/schema/config/policy"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
@@ -40,11 +42,13 @@ const it = testEffect(
   Layer.merge(
     AppNodeBuilder.build(
       LayerNode.group([
+        App.node,
         Database.node,
         Bus.node,
         SessionStore.node,
         PermissionSaved.node,
         Agent.node,
+        Flag.node,
         PluginHooks.node,
         Permission.node,
       ]),
@@ -58,9 +62,12 @@ const decodeConfig = Schema.decodeUnknownSync(Info)
 const setPolicies = (...policies: ConfigPolicy.Info[]) =>
   Effect.gen(function* () {
     const config = yield* Config.Test
-    yield* config.setEntries(
-      policies.length ? [new Document({ type: "document", info: decodeConfig({ policies }) })] : [],
-    )
+    yield* config.setEntries([
+      new Document({
+        type: "document",
+        info: decodeConfig({ policies, experimental: { permission_config_save: true } }),
+      }),
+    ])
   })
 
 function setup(rules: Permission.Ruleset = [], sessionID = Session.ID.make("ses_test")) {
@@ -643,6 +650,34 @@ describe("Permission", () => {
       yield* setRules([{ action: "read", resource: "gpu:*", effect: "deny" }])
       expect(yield* service.ask(assertion({ resources: ["gpu:/work/a"] }))).toMatchObject({ effect: "deny" })
       expect(yield* service.list()).toEqual([])
+    }),
+  )
+
+  it.effect("adds a request's rules to the project config and approves it", () =>
+    Effect.gen(function* () {
+      yield* setup([{ action: "read", resource: "*", effect: "ask" }])
+      const config = yield* Config.Test
+      const rules = [{ action: "read", resource: "src/*", effect: "allow" as const }]
+      const { service, fiber, request } = yield* waitForRequest({ resources: ["src/index.ts"], config: rules })
+      expect(request.config).toEqual(rules)
+      yield* service.reply({ requestID: request.id, reply: "config" })
+      yield* Fiber.join(fiber)
+      const entries = yield* config.entries()
+      const saved = entries.flatMap((entry) => (entry.type === "document" ? (entry.info.permissions ?? []) : []))
+      expect(saved).toContainEqual(rules[0])
+    }),
+  )
+
+  it.effect("keeps a request pending when it has no rules for opencode.json", () =>
+    Effect.gen(function* () {
+      yield* setup([{ action: "read", resource: "*", effect: "ask" }])
+      const { service, fiber, request } = yield* waitForRequest()
+      expect(yield* service.reply({ requestID: request.id, reply: "config" }).pipe(Effect.flip)).toBeInstanceOf(
+        Permission.ConfigSaveError,
+      )
+      expect(yield* service.get(request.id)).toBeDefined()
+      yield* service.reply({ requestID: request.id, reply: "once" })
+      yield* Fiber.join(fiber)
     }),
   )
 

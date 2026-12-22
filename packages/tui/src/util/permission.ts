@@ -167,9 +167,19 @@ export function permissionAlwaysLines(input: { action: string; save?: ReadonlyAr
   return ["This will always allow the following patterns for this project.", ...save.map((item) => `- ${item}`)]
 }
 
-export function permissionOptionLabel(option: "once" | "always" | "reject" | "confirm" | "cancel") {
+/** The rules "Add to opencode.json" writes, one per line. */
+export function permissionConfigLines(input: {
+  config?: ReadonlyArray<{ action: string; resource: string; effect: string }>
+}): string[] {
+  const rules = input.config ?? []
+  if (rules.length === 0) return []
+  return ["Add to opencode.json:", ...rules.map((rule) => `- ${rule.action}: ${rule.resource} → ${rule.effect}`)]
+}
+
+export function permissionOptionLabel(option: "once" | "always" | "config" | "reject" | "confirm" | "cancel") {
   if (option === "once") return "Allow once"
   if (option === "always") return "Always allow"
+  if (option === "config") return "Add to opencode.json"
   if (option === "reject") return "Reject"
   if (option === "confirm") return "Confirm"
   return "Cancel"

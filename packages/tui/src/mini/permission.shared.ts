@@ -1,10 +1,15 @@
 import type { MiniPermissionRequest, PermissionReply } from "./types"
-import { permissionAlwaysLines, permissionOptionLabel, permissionPresentation } from "../util/permission"
+import {
+  permissionAlwaysLines,
+  permissionConfigLines,
+  permissionOptionLabel,
+  permissionPresentation,
+} from "../util/permission"
 import { toolPath } from "./tool"
 import { monoPrefix } from "./mono"
 
-export type PermissionStage = "permission" | "always" | "reject"
-export type PermissionOption = "once" | "always" | "reject" | "confirm" | "cancel"
+export type PermissionStage = "permission" | "always" | "config" | "reject"
+export type PermissionOption = "once" | "always" | "config" | "reject" | "confirm" | "cancel"
 
 export type PermissionBodyState = {
   requestID: string
@@ -35,15 +40,17 @@ export function createPermissionBodyState(
 
 export function permissionOptions(stage: PermissionStage): PermissionOption[] {
   if (stage === "permission") {
-    return ["once", "always", "reject"]
+    return ["once", "config", "always", "reject"]
   }
 
-  if (stage === "always") {
+  if (stage === "always" || stage === "config") {
     return ["confirm", "cancel"]
   }
 
   return []
 }
+
+
 
 export function permissionInfo(request: MiniPermissionRequest, directory?: string, mono = false) {
   const state = request.tool?.state
@@ -74,7 +81,7 @@ export function permissionLabel(option: PermissionOption): string {
   return permissionOptionLabel(option)
 }
 
-export { permissionAlwaysLines }
+export { permissionAlwaysLines, permissionConfigLines }
 
 function permissionReply(
   sessionID: string,
@@ -120,11 +127,11 @@ export function permissionRun(state: PermissionBodyState, requestID: string, opt
   }
 
   if (state.stage === "permission") {
-    if (option === "always") {
+    if (option === "always" || option === "config") {
       return {
         state: {
           ...state,
-          stage: "always",
+          stage: option,
           selected: "confirm",
         },
       }
@@ -146,7 +153,7 @@ export function permissionRun(state: PermissionBodyState, requestID: string, opt
     }
   }
 
-  if (state.stage !== "always") {
+  if (state.stage !== "always" && state.stage !== "config") {
     return { state }
   }
 
@@ -155,14 +162,14 @@ export function permissionRun(state: PermissionBodyState, requestID: string, opt
       state: {
         ...state,
         stage: "permission",
-        selected: "always",
+        selected: state.stage,
       },
     }
   }
 
   return {
     state,
-    reply: permissionReply(state.sessionID, requestID, "always"),
+    reply: permissionReply(state.sessionID, requestID, state.stage),
   }
 }
 
@@ -183,11 +190,11 @@ export function permissionCancel(state: PermissionBodyState): PermissionBodyStat
 }
 
 export function permissionEscape(state: PermissionBodyState): PermissionBodyState {
-  if (state.stage === "always") {
+  if (state.stage === "always" || state.stage === "config") {
     return {
       ...state,
       stage: "permission",
-      selected: "always",
+      selected: state.stage,
     }
   }
 

@@ -141,7 +141,7 @@ export const track = Effect.fnUntraced(function* (input: {
                       resources: [actual.externalDirectory.resource],
                       ...Permission.invocation(auth.context),
                     })
-                  : auth.access.authorizeExternal([actual], auth.context)
+                  : auth.access.authorizeExternal([actual], auth.context, undefined, "edit")
               }
               const replaces =
                 index > 0 &&
@@ -393,7 +393,7 @@ export const Plugin = {
                 ...Permission.invocation(context),
               })
               if (target && sibling) {
-                yield* access.authorizeExternal([target, sibling], context)
+                yield* access.authorizeExternal([target, sibling], context, undefined, "edit")
                 yield* permission.assert({
                   action: "edit",
                   resources: [target.resource],

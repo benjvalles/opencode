@@ -70,7 +70,7 @@ export const Plugin = {
             message:
               "Source and destination must be on different machines (or one on this server); use the shell tool to copy or move files within one machine.",
           })
-        yield* access.authorizeExternal([source, target], context)
+        yield* access.authorizeExternal([source, target], context, undefined, "edit")
         yield* permission.assert({
           action: "read",
           resources: [source.resource],

@@ -23,36 +23,6 @@ export const Source = Schema.Union([
 ]).annotate({ identifier: "Permission.Source" })
 export type Source = typeof Source.Type
 
-const RequestFields = {
-  sessionID: SessionID,
-  action: Schema.String,
-  resources: Schema.Array(Schema.String),
-  save: Schema.Array(Schema.String).pipe(optional),
-  metadata: Schema.Record(Schema.String, Schema.Unknown).pipe(optional),
-  source: Source.pipe(optional),
-  message: Schema.String.pipe(optional),
-}
-
-export const Request = Schema.Struct({
-  id: ID,
-  ...RequestFields,
-}).annotate({ identifier: "Permission.Request" })
-export interface Request extends Schema.Schema.Type<typeof Request> {}
-
-export const Reply = Schema.Literals(["once", "always", "reject"]).annotate({ identifier: "Permission.Reply" })
-export type Reply = typeof Reply.Type
-
-const Asked = ephemeral({ type: "permission.asked", schema: Request.fields })
-const Replied = ephemeral({
-  type: "permission.replied",
-  schema: {
-    sessionID: SessionID,
-    requestID: ID,
-    reply: Reply,
-  },
-})
-export const Event = { Asked, Replied, Definitions: inventory(Asked, Replied) }
-
 export const Effect = Schema.Literals(["allow", "deny", "ask"]).annotate({ identifier: "Permission.Effect" })
 export type Effect = typeof Effect.Type
 
@@ -65,3 +35,37 @@ export const Rule = Schema.Struct({
 
 export const Ruleset = Schema.Array(Rule).annotate({ identifier: "Permission.Ruleset" })
 export type Ruleset = typeof Ruleset.Type
+
+const RequestFields = {
+  sessionID: SessionID,
+  action: Schema.String,
+  resources: Schema.Array(Schema.String),
+  save: Schema.Array(Schema.String).pipe(optional),
+  /** Rules "Add to opencode.json" writes, resolved where the request was made. */
+  config: Ruleset.pipe(optional),
+  metadata: Schema.Record(Schema.String, Schema.Unknown).pipe(optional),
+  source: Source.pipe(optional),
+  message: Schema.String.pipe(optional),
+}
+
+export const Request = Schema.Struct({
+  id: ID,
+  ...RequestFields,
+}).annotate({ identifier: "Permission.Request" })
+export interface Request extends Schema.Schema.Type<typeof Request> {}
+
+export const Reply = Schema.Literals(["once", "always", "config", "reject"]).annotate({
+  identifier: "Permission.Reply",
+})
+export type Reply = typeof Reply.Type
+
+const Asked = ephemeral({ type: "permission.asked", schema: Request.fields })
+const Replied = ephemeral({
+  type: "permission.replied",
+  schema: {
+    sessionID: SessionID,
+    requestID: ID,
+    reply: Reply,
+  },
+})
+export const Event = { Asked, Replied, Definitions: inventory(Asked, Replied) }

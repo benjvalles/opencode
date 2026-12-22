@@ -67,6 +67,7 @@ describe("FileAccess.authorizeRead", () => {
           action: "read",
           resources: ["README.md"],
           save: ["*"],
+          config: [{ action: "read", resource: "README.md", effect: "allow" }],
           sessionID: invocation.sessionID,
           agent: invocation.agent,
           source: { type: "tool", messageID: invocation.messageID, id: invocation.id },
@@ -166,6 +167,10 @@ describe("FileAccess.authorizeRead", () => {
           action: "external_directory",
           resources: [slash(path.join(git, "nested", "*")), slash(path.join(hg, "nested", "*"))],
           save: [slash(path.join(git, "*")), slash(path.join(hg, "*"))],
+          config: [
+            { action: "external_directory", resource: slash(path.join(git, "nested", "*")), effect: "allow" },
+            { action: "external_directory", resource: slash(path.join(hg, "nested", "*")), effect: "allow" },
+          ],
           metadata,
           sessionID: invocation.sessionID,
           agent: invocation.agent,

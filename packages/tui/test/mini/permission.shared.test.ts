@@ -3,6 +3,7 @@ import {
   createPermissionBodyState,
   permissionAlwaysLines,
   permissionCancel,
+  permissionConfigLines,
   permissionEscape,
   permissionInfo,
   permissionReject,
@@ -53,6 +54,29 @@ describe("run permission shared", () => {
     expect(permissionRun(next.state, "perm-1", "cancel").state).toMatchObject({
       stage: "permission",
       selected: "always",
+    })
+  })
+
+  test("requires confirmation for add to opencode.json", () => {
+    const next = permissionRun(body(), "perm-1", "config")
+    expect(next.state.stage).toBe("config")
+    expect(next.state.selected).toBe("confirm")
+    expect(next.reply).toBeUndefined()
+
+    expect(permissionRun(next.state, "perm-1", "confirm").reply).toEqual({
+      sessionID: "session-1",
+      requestID: "perm-1",
+      decision: "config",
+    })
+
+    expect(permissionRun(next.state, "perm-1", "cancel").state).toMatchObject({
+      stage: "permission",
+      selected: "config",
+    })
+
+    expect(permissionEscape({ ...next.state, stage: "config", selected: "confirm" })).toMatchObject({
+      stage: "permission",
+      selected: "config",
     })
   })
 
@@ -179,6 +203,24 @@ describe("run permission shared", () => {
       diff: undefined,
       patch: undefined,
     })
+  })
+
+  test("formats the rules add to opencode.json writes", () => {
+    expect(
+      permissionConfigLines(
+        req({
+          config: [
+            { action: "external_directory", resource: "/outside/*", effect: "allow" },
+            { action: "read", resource: "/outside/*", effect: "allow" },
+          ],
+        }),
+      ),
+    ).toEqual([
+      "Add to opencode.json:",
+      "- external_directory: /outside/* → allow",
+      "- read: /outside/* → allow",
+    ])
+    expect(permissionConfigLines(req())).toEqual([])
   })
 
   test("formats always-allow copy for wildcard and explicit patterns", () => {

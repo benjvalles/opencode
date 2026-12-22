@@ -145,8 +145,21 @@ fn open_menu(s: &mut App, id: &str, server: &ServerKey, session: Option<&str>, t
     }
     use crate::popup::{Align, Item, Menu};
     use opencode_i18n::t;
-    let menu = Menu::new(t!("rune.permission.options"))
-        .item(Item::new("once", t!("ui.permission.allowOnce")))
+    let (can_save, can_save_config) = match s.pending.iter().find(|p| p.id() == id) {
+        Some(Pending::Permission { can_save, can_save_config, .. }) => (*can_save, *can_save_config),
+        _ => (false, false),
+    };
+    if !can_save && !can_save_config {
+        return;
+    }
+    let mut menu = Menu::new(t!("rune.permission.options"));
+    if can_save {
+        menu = menu.item(Item::new("always", t!("ui.permission.allowAlways")));
+    }
+    if can_save_config {
+        menu = menu.item(Item::new("config", t!("rune.permission.addToConfig")));
+    }
+    let menu = menu
         .above()
         .align(Align::End)
         .gap(6.0)

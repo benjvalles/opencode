@@ -426,11 +426,16 @@ const glob = (host: Host, given: string, cwd: string, dot: boolean) =>
       ...(explicit ? { base: { absolute: origin.absolute, environment: { id: origin.environment.id } } } : {}),
       kind: "directory",
     })
-    yield* host.access.authorizeExternal([target], host.context)
+    yield* host.access.authorizeExternal([target], host.context, undefined, "read")
     yield* host.permission.assert({
       action: "read",
       resources: [target.resource],
       save: [FileAccess.always(target)],
+      config: FileAccess.configRules({
+        access: "read",
+        resource: target.resource,
+        external: target.externalDirectory ? [target.externalDirectory.resource] : undefined,
+      }),
       metadata: { root: cwd },
       ...Permission.invocation(host.context),
     })

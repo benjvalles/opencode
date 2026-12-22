@@ -1,7 +1,7 @@
 //! Always-allow needs confirmation; rejection offers a reason field.
 
 use opencode_api::generated::{PermissionReply, PermissionRequest};
-use opencode_tui_ui::permission::{Presentation, always_lines, presentation};
+use opencode_tui_ui::permission::{Presentation, always_lines, config_lines, presentation};
 
 use super::scroll::Scroller;
 use crate::prelude::*;
@@ -11,6 +11,7 @@ use crate::theme::mono_prefix;
 pub enum Stage {
     Permission,
     Always,
+    Config,
     Reject,
 }
 
@@ -18,6 +19,7 @@ pub enum Stage {
 pub enum Choice {
     Once,
     Always,
+    Config,
     Reject,
     Confirm,
     Cancel,
@@ -28,6 +30,7 @@ impl Choice {
         match self {
             Self::Once => "Allow once",
             Self::Always => "Always allow",
+            Self::Config => "Add to opencode.json",
             Self::Reject => "Reject",
             Self::Confirm => "Confirm",
             Self::Cancel => "Cancel",
@@ -62,12 +65,22 @@ impl State {
         }
     }
 
-    /// `permissionOptions`, less Always allow when the request saves nothing.
-    pub fn choices(&self, saves: bool) -> Vec<Choice> {
+    /// `permissionOptions`, less Always allow when the request saves nothing and Add to opencode.json
+    /// when it carries no config rules.
+    pub fn choices(&self, saves: bool, config: bool) -> Vec<Choice> {
         match self.stage {
-            Stage::Permission if saves => vec![Choice::Once, Choice::Always, Choice::Reject],
-            Stage::Permission => vec![Choice::Once, Choice::Reject],
-            Stage::Always => vec![Choice::Confirm, Choice::Cancel],
+            Stage::Permission => {
+                let mut choices = vec![Choice::Once];
+                if config {
+                    choices.push(Choice::Config);
+                }
+                if saves {
+                    choices.push(Choice::Always);
+                }
+                choices.push(Choice::Reject);
+                choices
+            }
+            Stage::Always | Stage::Config => vec![Choice::Confirm, Choice::Cancel],
             Stage::Reject => Vec::new(),
         }
     }
@@ -87,8 +100,8 @@ impl State {
             return None;
         }
         match (self.stage, choice) {
-            (Stage::Permission, Choice::Always) => {
-                self.stage = Stage::Always;
+            (Stage::Permission, Choice::Always | Choice::Config) => {
+                self.stage = if choice == Choice::Always { Stage::Always } else { Stage::Config };
                 self.selected = Choice::Confirm;
                 None
             }
@@ -104,6 +117,12 @@ impl State {
                 None
             }
             (Stage::Always, _) => Some(reply(PermissionReply::Always, "")),
+            (Stage::Config, Choice::Cancel) => {
+                self.stage = Stage::Permission;
+                self.selected = Choice::Config;
+                None
+            }
+            (Stage::Config, _) => Some(reply(PermissionReply::Config, "")),
             (Stage::Reject, _) => None,
         }
     }
@@ -118,9 +137,9 @@ impl State {
     }
 
     pub fn escape(&mut self) {
-        if self.stage == Stage::Always {
+        if matches!(self.stage, Stage::Always | Stage::Config) {
+            self.selected = if self.stage == Stage::Always { Choice::Always } else { Choice::Config };
             self.stage = Stage::Permission;
-            self.selected = Choice::Always;
             return;
         }
         self.stage = Stage::Reject;
@@ -214,11 +233,13 @@ pub fn paint(app: &App, root: &View, body: &Body<'_>) -> Painted {
     let stage = body.state.stage;
     let busy = body.state.submitting;
     let saves = body.request.info.save.as_ref().is_some_and(|save| !save.is_empty());
-    let choices = body.state.choices(saves);
+    let config = body.request.info.config.as_ref().is_some_and(|rules| !rules.is_empty());
+    let choices = body.state.choices(saves, config);
     root.clear();
     root.bg(theme.surface);
     let title = match stage {
         Stage::Always => "Always allow",
+        Stage::Config => "Add to opencode.json",
         Stage::Reject if width < 24 => "Reject",
         Stage::Reject => "Reject permission",
         Stage::Permission if width < 24 => "Permission",
@@ -384,6 +405,19 @@ pub fn paint(app: &App, root: &View, body: &Body<'_>) -> Painted {
             }
             content.add(&lines);
         }
+    } else if stage == Stage::Config {
+        let rules = body
+            .request
+            .info
+            .config
+            .as_deref()
+            .unwrap_or_default()
+            .iter()
+            .map(|rule| (rule.action.as_str(), rule.resource.as_str(), rule.effect.as_str()))
+            .collect::<Vec<_>>();
+        for text in config_lines(&rules) {
+            content.add(&line(text, theme.text));
+        }
     } else {
         let save = body.request.info.save.as_deref().unwrap_or_default();
         for text in always_lines(&body.request.info.action, save) {
@@ -411,7 +445,7 @@ pub fn paint(app: &App, root: &View, body: &Body<'_>) -> Painted {
         format!(
             "{} select  enter confirm  esc {}",
             if body.mono { "left/right" } else { "⇆" },
-            if stage == Stage::Always { "cancel" } else { "reject" }
+            if matches!(stage, Stage::Always | Stage::Config) { "cancel" } else { "reject" }
         )
     };
     let controls_width = choices.iter().map(|choice| choice.label().width() + 3).sum::<usize>().saturating_sub(1);
@@ -463,7 +497,7 @@ pub fn paint(app: &App, root: &View, body: &Body<'_>) -> Painted {
                 "enter".fg(theme.text),
                 " confirm  ".fg(theme.muted),
                 "esc".fg(theme.text),
-                (if stage == Stage::Always { " cancel" } else { " reject" }).fg(theme.muted),
+                (if matches!(stage, Stage::Always | Stage::Config) { " cancel" } else { " reject" }).fg(theme.muted),
             ]
         };
         controls.add(&Text::new(app, spans).height(1).wrap(WrapMode::None).shrink(0.0));

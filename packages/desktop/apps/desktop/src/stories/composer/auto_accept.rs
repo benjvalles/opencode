@@ -29,6 +29,7 @@ fn open(s: &mut App, _: &mut Play<App>) {
         message: String::new(),
         input: None,
         can_save: true,
+        can_save_config: true,
         automation: None,
         required: false,
     });

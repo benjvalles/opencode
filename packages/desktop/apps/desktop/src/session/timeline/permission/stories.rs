@@ -67,7 +67,11 @@ fn ask_soon(s: &mut App) {
     }
     let (action, resources) = asked(*s.fixture_run.variant);
     let ask = match *s.fixture_run.variant {
-        0 => json!({ "id": ID, "sessionID": sid, "action": action, "resources": resources, "save": ["bun test *"] }),
+        0 => json!({
+            "id": ID, "sessionID": sid, "action": action, "resources": resources,
+            "save": ["bun test *"],
+            "config": [{ "action": "external_directory", "resource": "/home/ana/reference/*", "effect": "allow" }]
+        }),
         5 => json!({
             "id": ID, "sessionID": sid, "action": "read", "resources": ["*", "*.env", "*.env.*"],
             "metadata": {
