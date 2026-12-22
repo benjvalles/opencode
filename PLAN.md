@@ -225,10 +225,14 @@ Pendiente (se mueve a Fase 1):
 - Stop: `packages/app/src/session/composer/adapter.ts` usa `resume: false`. Validado en 4096 (cancela sin relanzar la sesión y sin dejar trabajo huérfano) y en 49374 (el timeline muestra el divider **Interrupted** cuando ya había salida).
 - Scroll: probado en la UI Solid; funciona bien. Es el objetivo del cambio.
 
-Pendiente tras Fase 1:
+Limpieza posterior (2026-12-22):
 
-- Typecheck de los tests restaurados de `app`/`session-ui`.
-- Dos 404 de autocompletado (`/api/fs/list`) y avisos `destroyed-layer-target` de keymap.
-- Auth de desarrollo limpia.
+- Tests: restaurado `packages/lab` (helper de Playwright que faltaba). `tsc -b` pasa en `app` y `session-ui`; los `TS7006` que quedan son falsos positivos de `bun check`.
+- 404 de `/api/fs/list`: resolución especulativa de rutas en texto de mensajes (`\r\r\n` → `/r/r/`, `C:/PRUEBAS/`). La app las ignora; no es un bug.
+- Avisos `destroyed-layer-target`: ya ocurren en la 2.5.1 real con `@opentui/keymap` 0.9.18; no es una regresión.
+- Auth de desarrollo: la app ya acepta `VITE_OPENCODE_SERVER_HOST/PORT`, `?auth_token=` y ahora `VITE_OPENCODE_PASSWORD` (solo en dev), así que no hace falta tocar `localStorage` a mano.
+
+Pendiente:
+
 - Commit de la rama `web-ui`.
 - Fase 3: shell Tauri.
