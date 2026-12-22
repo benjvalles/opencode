@@ -81,8 +81,13 @@ if (root instanceof HTMLElement && root.dataset.opencodeMounted === undefined) {
   // Lazy chunks can import the entry chunk back under a distinct URL, so claim the root before async startup.
   root.dataset.opencodeMounted = ""
   void loadInitialLocale().then((locale) => {
-    const auth = authFromToken(new URLSearchParams(location.search).get("auth_token"))
+    const token = authFromToken(new URLSearchParams(location.search).get("auth_token"))
     clearAuthToken()
+    const auth =
+      token ??
+      (import.meta.env.DEV && import.meta.env.VITE_OPENCODE_PASSWORD
+        ? { password: import.meta.env.VITE_OPENCODE_PASSWORD }
+        : undefined)
     const standalone = isStandalone()
     root.dataset.standalone = String(standalone)
 
@@ -91,7 +96,7 @@ if (root instanceof HTMLElement && root.dataset.opencodeMounted === undefined) {
     const server: ServerConnection.Http | undefined = web.currentServerUrl
       ? {
           type: "http",
-          authToken: !!auth,
+          authToken: !!token,
           http: {
             url: web.currentServerUrl,
             ...auth,

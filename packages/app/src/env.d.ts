@@ -4,6 +4,8 @@ interface ImportMetaEnv {
   readonly VITE_OPENCODE_SERVER_MODE?: "none" | "origin"
   readonly VITE_OPENCODE_SERVER_HOST: string
   readonly VITE_OPENCODE_SERVER_PORT: string
+  /** The dev server's password, so a local dev build connects without a manual step. */
+  readonly VITE_OPENCODE_PASSWORD?: string
   readonly VITE_OPENCODE_CHANNEL?: "local" | "dev" | "beta" | "prod"
   /** The release of the CLI whose server embeds this build. Absent in the hosted web app. */
   readonly VITE_OPENCODE_VERSION?: string
