@@ -17,6 +17,7 @@
     "./host": "./src/host.ts",
     "./runtime": "./src/runtime.ts",
     "./tui": "./src/tui/index.ts",
+    "./gui": "./src/gui/index.ts",
     "./gui-experimental/tsconfig.json": "./gui-experimental/tsconfig.json",
     "./gui-experimental/plugin.schema.json": "./gui-experimental/plugin.schema.json",
     "./gui-experimental/opencode.d.ts": "./gui-experimental/opencode.d.ts",
