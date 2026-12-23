@@ -25,12 +25,37 @@ fn local_password() -> String {
     format!("{:x}{:x}", nanos, std::process::id())
 }
 
+fn binary() -> String {
+    std::env::var("OPENCODE_BIN").unwrap_or_else(|_| "opencode".into())
+}
+
+/// The URL of a server already running on this machine, from the CLI's own
+/// service discovery, with a one-time auth token for the Web UI.
+fn existing_server(bin: &str) -> Option<tauri::Url> {
+    let status = std::process::Command::new(bin).args(["service", "status"]).output().ok()?;
+    if !status.status.success() {
+        return None;
+    }
+    let url = String::from_utf8_lossy(&status.stdout).trim().replace("0.0.0.0", "127.0.0.1");
+    if url.is_empty() {
+        return None;
+    }
+    let password = std::process::Command::new(bin).args(["service", "get", "password"]).output().ok()?;
+    if !password.status.success() {
+        return None;
+    }
+    let password = String::from_utf8_lossy(&password.stdout).trim().to_string();
+    let token = STANDARD.encode(format!("opencode:{password}"));
+    let target = tauri::Url::parse(&format!("{}/?auth_token={token}", url.trim_end_matches('/'))).ok()?;
+    eprintln!("opencode-tauri: reusing server at {url}");
+    Some(target)
+}
+
 /// Starts `opencode serve` on a free loopback port and returns the URL the
 /// window should load, with the token the Web UI consumes once.
-fn start_server() -> Option<(tauri::Url, Child)> {
+fn start_server(bin: &str) -> Option<(tauri::Url, Child)> {
     let port = free_port()?;
     let password = local_password();
-    let bin = std::env::var("OPENCODE_BIN").unwrap_or_else(|_| "opencode".into());
     let child = std::process::Command::new(bin)
         .args(["serve", "--port", &port.to_string()])
         .env("OPENCODE_PASSWORD", &password)
@@ -60,7 +85,14 @@ pub fn run() {
     // in a debug build for testing.
     if !cfg!(debug_assertions) || std::env::var("OPENCODE_SIDECAR").is_ok() {
         builder = builder.setup(|app| {
-            if let Some((target, child)) = start_server() {
+            let bin = binary();
+            if let Some(target) = existing_server(&bin) {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.navigate(target);
+                }
+                return Ok(());
+            }
+            if let Some((target, child)) = start_server(&bin) {
                 if let Some(port) = target.port() {
                     wait_until_listening(port);
                 }

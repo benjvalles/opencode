@@ -245,4 +245,5 @@ Pendiente:
 - **Sidecar del servidor implementado** en `src-tauri/src/lib.rs`: arranca `opencode serve` en un puerto loopback libre con password efímera, navega la ventana con `?auth_token=` y para el hijo en `RunEvent::Exit`/`ExitRequested`.
 - Probado en debug con `OPENCODE_SIDECAR=1` y `XDG_DATA_HOME` temporal: el hijo arranca, la ventana conecta al puerto y el servidor muere al terminar la app.
 - Limitación conocida: si la app muere abruptamente (SIGKILL), el servidor puede quedar huérfano. Mitigaciones futuras: `PR_SET_PDEATHSIG` en Linux, Job Object en Windows.
-- Siguiente bloque del shell: empaquetar el binario como `externalBin`, reutilizar un servidor ya en marcha, menús/tray, updater, deep links, notificaciones, terminal y panel de navegador.
+- **Reutilización de servidor en marcha**: antes de arrancar otro, consulta `opencode service status` y `service get password`; si hay servicio, navega a él con el token. Verificado contra el servicio 2.5.1 en 49374.
+- Siguiente bloque del shell: empaquetar el binario como `externalBin`, menús/tray, updater, deep links, notificaciones, terminal y panel de navegador.
