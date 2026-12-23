@@ -7,7 +7,7 @@
     "beforeDevCommand": "bun run --cwd ../app dev -- --port 4444",
     "devUrl": "http://127.0.0.1:4444",
     "beforeBuildCommand": "bun run --cwd ../app build",
-    "frontendDist": "../app/dist"
+    "frontendDist": "../../app/dist"
   },
   "app": {
     "windows": [
