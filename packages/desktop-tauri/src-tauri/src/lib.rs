@@ -22,6 +22,14 @@ fn free_port() -> Option<u16> {
     Some(TcpListener::bind("127.0.0.1:0").ok()?.local_addr().ok()?.port())
 }
 
+/// A fixed port for isolated runs, or any free one.
+fn server_port() -> Option<u16> {
+    if let Ok(port) = std::env::var("OPENCODE_SERVE_PORT") {
+        return port.parse().ok();
+    }
+    free_port()
+}
+
 /// An ephemeral local password. It never leaves this machine: the server binds
 /// loopback only and the UI receives it through the one-time auth token.
 fn local_password() -> String {
@@ -43,12 +51,12 @@ fn binary() -> std::path::PathBuf {
     if cfg!(debug_assertions) {
         return std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("binaries")
-            .join(format!("codigoabierto-{}{exe}", env!("TARGET_TRIPLE")));
+            .join(format!("codigoabierto-server-{}{exe}", env!("TARGET_TRIPLE")));
     }
     std::env::current_exe()
         .ok()
-        .and_then(|path| path.parent().map(|parent| parent.join(format!("codigoabierto{exe}"))))
-        .unwrap_or_else(|| format!("codigoabierto{exe}").into())
+        .and_then(|path| path.parent().map(|parent| parent.join(format!("codigoabierto-server{exe}"))))
+        .unwrap_or_else(|| format!("codigoabierto-server{exe}").into())
 }
 
 /// The URL of a server already running on this machine, from the CLI's own
@@ -76,7 +84,7 @@ fn existing_server(bin: &std::path::Path) -> Option<tauri::Url> {
 /// Starts `opencode serve` on a free loopback port and returns the URL the
 /// window should load, with the token the Web UI consumes once.
 fn start_server(bin: &std::path::Path) -> Option<(tauri::Url, Child)> {
-    let port = free_port()?;
+    let port = server_port()?;
     let password = local_password();
     let child = std::process::Command::new(bin)
         .args(["serve", "--port", &port.to_string()])

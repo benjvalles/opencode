@@ -28,13 +28,13 @@ En dev la ventana carga `http://127.0.0.1:4444`; la app se conecta al servidor B
 
 ## Sidecar del servidor
 
-El servidor se empaqueta como `externalBin` con el nombre de prueba `codigoabierto`. Para prepararlo:
+El servidor se empaqueta como `externalBin` con el nombre de prueba `codigoabierto-server` (la app es `codigoabierto`). Para prepararlo:
 
 ```sh
 bun run --cwd packages/desktop-tauri sidecar
 ```
 
-El script copia el CLI de OpenCode instalado (`OPENCODE_BIN` o `opencode` del PATH) a `src-tauri/binaries/codigoabierto-<triple>`. Es el mismo binario, así que lee exactamente la misma configuración de OpenCode y no toca la instancia que tengas en marcha. El binario no se commitea: `src-tauri/binaries/` está en `.gitignore`.
+El script copia el CLI de OpenCode instalado (`OPENCODE_BIN` o `opencode` del PATH) a `src-tauri/binaries/codigoabierto-server-<triple>`. `OPENCODE_SERVE_PORT` fija el puerto del servidor interno (por defecto, uno libre). Es el mismo binario, así que lee exactamente la misma configuración de OpenCode y no toca la instancia que tengas en marcha. El binario no se commitea: `src-tauri/binaries/` está en `.gitignore`.
 
 ## Updater
 

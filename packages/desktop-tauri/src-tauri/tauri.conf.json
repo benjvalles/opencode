@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "OpenCode",
+  "productName": "codigoabierto",
   "version": "2.6.6",
   "identifier": "ai.opencode.desktop",
   "build": {
@@ -39,7 +39,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "externalBin": ["binaries/codigoabierto"],
+    "externalBin": ["binaries/codigoabierto-server"],
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
   }
 }
