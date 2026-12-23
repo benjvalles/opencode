@@ -11,6 +11,7 @@ use tauri::{
     tray::TrayIconBuilder,
     Manager, RunEvent,
 };
+use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_updater::UpdaterExt;
 
 /// The local server this shell started, killed when the app exits.
@@ -96,6 +97,36 @@ fn wait_until_listening(port: u16) {
     }
 }
 
+/// Routes `opencode://session/<id>` to that session in the window.
+fn handle_deep_link(app: &tauri::AppHandle, url: &tauri::Url) {
+    eprintln!("opencode-tauri: deep link {url}");
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    let _ = window.show();
+    let _ = window.set_focus();
+    if url.host_str() != Some("session") {
+        return;
+    }
+    let id = url.path().trim_start_matches('/');
+    if id.is_empty() {
+        return;
+    }
+    let Ok(current) = window.url() else { return };
+    let segments: Vec<&str> = current.path_segments().map(|segments| segments.collect()).unwrap_or_default();
+    let Some(key) = segments.windows(2).find(|pair| pair[0] == "server").map(|pair| pair[1]) else {
+        return;
+    };
+    let host = current.host_str().unwrap_or("127.0.0.1");
+    let origin = match current.port() {
+        Some(port) => format!("{}://{host}:{port}", current.scheme()),
+        None => format!("{}://{host}", current.scheme()),
+    };
+    if let Ok(target) = tauri::Url::parse(&format!("{origin}/server/{key}/session/{id}")) {
+        let _ = window.navigate(target);
+    }
+}
+
 fn check_updates(app: &tauri::AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -172,10 +203,22 @@ fn setup_menu(app: &tauri::App) {
 pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_deep_link::init())
         .manage(Sidecar(Mutex::new(None)));
 
     let builder = builder.setup(|app| {
         setup_menu(app);
+
+        let handle = app.handle().clone();
+        app.deep_link().on_open_url(move |event| {
+            for url in event.urls() {
+                handle_deep_link(&handle, &url);
+            }
+        });
+        #[cfg(any(target_os = "linux", windows))]
+        if let Err(error) = app.deep_link().register_all() {
+            eprintln!("opencode-tauri: deep link registration failed: {error}");
+        }
 
         // Release builds check once at startup; OPENCODE_CHECK_UPDATES=1 forces it in dev.
         if !cfg!(debug_assertions) || std::env::var("OPENCODE_CHECK_UPDATES").is_ok() {

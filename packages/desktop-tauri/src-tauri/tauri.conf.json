@@ -25,6 +25,11 @@
     }
   },
   "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": ["opencode"]
+      }
+    },
     "updater": {
       "endpoints": ["http://127.0.0.1:4977/latest.json"],
       "dangerousInsecureTransportProtocol": true,
