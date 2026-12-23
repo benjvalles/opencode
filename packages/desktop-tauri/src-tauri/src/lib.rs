@@ -7,7 +7,7 @@ use std::{
 
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use tauri::{
-    menu::{MenuBuilder, MenuItemBuilder},
+    menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder},
     tray::TrayIconBuilder,
     Manager, RunEvent,
 };
@@ -169,20 +169,21 @@ fn handle_menu(app: &tauri::AppHandle, id: &str) {
 }
 
 fn setup_menu(app: &tauri::App) {
-    let update = MenuItemBuilder::with_id("update", "Check for updates…").build(app);
-    let quit = MenuItemBuilder::with_id("quit", "Quit OpenCode")
-        .accelerator("CmdOrCtrl+Q")
-        .build(app);
-    match (update, quit) {
-        (Ok(update), Ok(quit)) => match MenuBuilder::new(app).items(&[&update, &quit]).build() {
-            Ok(menu) => {
-                if let Err(error) = app.set_menu(menu) {
-                    eprintln!("opencode-tauri: app menu unavailable: {error}");
-                }
-            }
-            Err(error) => eprintln!("opencode-tauri: app menu unavailable: {error}"),
-        },
-        (Err(error), _) | (_, Err(error)) => eprintln!("opencode-tauri: app menu unavailable: {error}"),
+    let menu = (|| -> tauri::Result<()> {
+        let update = MenuItemBuilder::with_id("update", "Check for updates…").build(app)?;
+        let quit = MenuItemBuilder::with_id("quit", "Quit codigoabierto")
+            .accelerator("CmdOrCtrl+Q")
+            .build(app)?;
+        let submenu = SubmenuBuilder::new(app, "codigoabierto")
+            .item(&update)
+            .separator()
+            .item(&quit)
+            .build()?;
+        app.set_menu(MenuBuilder::new(app).item(&submenu).build()?)
+            .map(|_| ())
+    })();
+    if let Err(error) = menu {
+        eprintln!("opencode-tauri: app menu unavailable: {error}");
     }
     app.on_menu_event(|app, event| handle_menu(app, &event.id().0));
 
