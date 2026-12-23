@@ -28,4 +28,6 @@ En dev la ventana carga `http://127.0.0.1:4444`; la app se conecta al servidor B
 
 ## Estado
 
-MVP: ventana que carga la UI Solid. Pendiente: sidecar del servidor, menús/tray, updater, deep links, notificaciones, terminal y panel de navegador.
+- MVP validado: ventana que carga la UI Solid en dev.
+- Sidecar implementado: en release arranca `opencode serve` en un puerto libre, pasa la credencial por `?auth_token=` y lo detiene al salir. `OPENCODE_SIDECAR=1` lo fuerza en debug; `OPENCODE_BIN` elige el ejecutable.
+- Pendiente: empaquetar el sidecar como `externalBin`, reutilizar un servidor existente, menús/tray, updater, deep links, notificaciones, terminal y panel de navegador.

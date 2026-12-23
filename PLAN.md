@@ -242,4 +242,7 @@ Pendiente:
 - Creado `packages/desktop-tauri` (Tauri v2): `tauri.conf.json` con `devUrl` 4444 y `frontendDist` a `packages/app/dist`, capabilities por defecto, ventana principal, `Cargo.toml`/`build.rs`/`main.rs`/`lib.rs` e iconos generados con `tauri icon` desde el icono de la app.
 - Toolchain Rust disponible (1.97.1). **Bloqueado para compilar en Linux**: faltan `pkg-config` y `libwebkit2gtk-4.1-dev` (y compañía). El README del paquete lista los paquetes exactos a instalar.
 - MVP de la fase **validado**: `cargo check` compila (Tauri 2.13.1) y `tauri dev` abre la ventana cargando la UI Solid desde Vite (4444) y conectada al servidor 4096 con `dev-local` (conexiones del WebKitNetworkProcess comprobadas con `ss`).
-- Siguiente bloque del shell: sidecar del servidor, menús/tray, updater, deep links, notificaciones, terminal y panel de navegador.
+- **Sidecar del servidor implementado** en `src-tauri/src/lib.rs`: arranca `opencode serve` en un puerto loopback libre con password efímera, navega la ventana con `?auth_token=` y para el hijo en `RunEvent::Exit`/`ExitRequested`.
+- Probado en debug con `OPENCODE_SIDECAR=1` y `XDG_DATA_HOME` temporal: el hijo arranca, la ventana conecta al puerto y el servidor muere al terminar la app.
+- Limitación conocida: si la app muere abruptamente (SIGKILL), el servidor puede quedar huérfano. Mitigaciones futuras: `PR_SET_PDEATHSIG` en Linux, Job Object en Windows.
+- Siguiente bloque del shell: empaquetar el binario como `externalBin`, reutilizar un servidor ya en marcha, menús/tray, updater, deep links, notificaciones, terminal y panel de navegador.
