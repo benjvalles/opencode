@@ -249,4 +249,5 @@ Pendiente:
 - **Menús y tray**: menú de app con Quit (`Ctrl+Q`) y tray con Show/Quit. El Quit pasa por `RunEvent::Exit` y detiene el sidecar (verificado: `stopping local server` y puerto liberado). Si no hay bus D-Bus de sesión el tray no se registra, pero el error es no fatal.
 - **Sidecar empaquetado** como `externalBin` con el nombre de prueba `codigoabierto`: resolución en dev (`binaries/codigoabierto-<triple>`) y en release (junto al ejecutable), script `sidecar` para prepararlo y binario gitignored. Verificado en dev: arranca `codigoabierto … serve --port N`.
 - **Build de release verificada**: se generan deb, rpm, AppImage y tar.gz. El `.deb` instala `usr/bin/opencode-desktop-tauri` y `usr/bin/codigoabierto`, que coincide con la resolución en release (`current_exe().parent()`).
-- Siguiente bloque del shell: updater, deep links, notificaciones, terminal y panel de navegador.
+- **Updater**: `tauri-plugin-updater` con pubkey de desarrollo en config (la privada fuera del repo), comprobación al inicio en release y desde el menú, y `OPENCODE_CHECK_UPDATES=1` en dev. Verificado contra un endpoint local: `up to date`.
+- Siguiente bloque del shell: deep links, notificaciones y panel de navegador.

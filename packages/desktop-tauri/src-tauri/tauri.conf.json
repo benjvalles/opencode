@@ -24,6 +24,13 @@
       "csp": null
     }
   },
+  "plugins": {
+    "updater": {
+      "endpoints": ["http://127.0.0.1:4977/latest.json"],
+      "dangerousInsecureTransportProtocol": true,
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDg0NkZFMzEwMjBEMTc3OEEKUldTS2Q5RWdFT052aER5VG9INzFvL21FVHBrZ2FPeXNvU3dWc3ljak02MVBpc0JkTnhtWFU3Vy8K"
+    }
+  },
   "bundle": {
     "active": true,
     "targets": "all",

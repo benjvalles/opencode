@@ -11,6 +11,7 @@ use tauri::{
     tray::TrayIconBuilder,
     Manager, RunEvent,
 };
+use tauri_plugin_updater::UpdaterExt;
 
 /// The local server this shell started, killed when the app exits.
 struct Sidecar(Mutex<Option<Child>>);
@@ -95,9 +96,28 @@ fn wait_until_listening(port: u16) {
     }
 }
 
+fn check_updates(app: &tauri::AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let result = match app.updater() {
+            Ok(updater) => updater.check().await,
+            Err(error) => {
+                eprintln!("opencode-tauri: updater unavailable: {error}");
+                return;
+            }
+        };
+        match result {
+            Ok(Some(update)) => eprintln!("opencode-tauri: update available: {}", update.version),
+            Ok(None) => eprintln!("opencode-tauri: up to date"),
+            Err(error) => eprintln!("opencode-tauri: update check failed: {error}"),
+        }
+    });
+}
+
 fn handle_menu(app: &tauri::AppHandle, id: &str) {
     match id {
         "quit" | "tray-quit" => app.exit(0),
+        "update" => check_updates(app),
         "show" => {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.show();
@@ -109,11 +129,12 @@ fn handle_menu(app: &tauri::AppHandle, id: &str) {
 }
 
 fn setup_menu(app: &tauri::App) {
+    let update = MenuItemBuilder::with_id("update", "Check for updates…").build(app);
     let quit = MenuItemBuilder::with_id("quit", "Quit OpenCode")
         .accelerator("CmdOrCtrl+Q")
         .build(app);
-    match quit {
-        Ok(quit) => match MenuBuilder::new(app).item(&quit).build() {
+    match (update, quit) {
+        (Ok(update), Ok(quit)) => match MenuBuilder::new(app).items(&[&update, &quit]).build() {
             Ok(menu) => {
                 if let Err(error) = app.set_menu(menu) {
                     eprintln!("opencode-tauri: app menu unavailable: {error}");
@@ -121,7 +142,7 @@ fn setup_menu(app: &tauri::App) {
             }
             Err(error) => eprintln!("opencode-tauri: app menu unavailable: {error}"),
         },
-        Err(error) => eprintln!("opencode-tauri: quit item unavailable: {error}"),
+        (Err(error), _) | (_, Err(error)) => eprintln!("opencode-tauri: app menu unavailable: {error}"),
     }
     app.on_menu_event(|app, event| handle_menu(app, &event.id().0));
 
@@ -149,10 +170,17 @@ fn setup_menu(app: &tauri::App) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default().manage(Sidecar(Mutex::new(None)));
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(Sidecar(Mutex::new(None)));
 
     let builder = builder.setup(|app| {
         setup_menu(app);
+
+        // Release builds check once at startup; OPENCODE_CHECK_UPDATES=1 forces it in dev.
+        if !cfg!(debug_assertions) || std::env::var("OPENCODE_CHECK_UPDATES").is_ok() {
+            check_updates(app.handle());
+        }
 
         // In dev the window loads the Vite server and an already running backend, so
         // the sidecar only starts in a release build. OPENCODE_SIDECAR=1 forces it

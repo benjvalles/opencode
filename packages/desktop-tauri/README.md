@@ -36,6 +36,14 @@ bun run --cwd packages/desktop-tauri sidecar
 
 El script copia el CLI de OpenCode instalado (`OPENCODE_BIN` o `opencode` del PATH) a `src-tauri/binaries/codigoabierto-<triple>`. Es el mismo binario, así que lee exactamente la misma configuración de OpenCode y no toca la instancia que tengas en marcha. El binario no se commitea: `src-tauri/binaries/` está en `.gitignore`.
 
+## Updater
+
+El shell usa `tauri-plugin-updater`. La config (`plugins.updater` en `tauri.conf.json`) apunta a un endpoint de desarrollo `http://127.0.0.1:4977/latest.json` y lleva una **pubkey de desarrollo**; la clave privada vive fuera del repo (por ejemplo `/tmp/opencode/tauri-updater.key`) y nunca se commitea.
+
+- En dev la comprobación se fuerza con `OPENCODE_CHECK_UPDATES=1`; en release se hace al inicio y desde el menú **Check for updates…**.
+- Para publicar actualizaciones hace falta `bundle.createUpdaterArtifacts: true` y firmar con `TAURI_SIGNING_PRIVATE_KEY` y `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+- El endpoint HTTP local requiere `dangerousInsecureTransportProtocol: true`; no usar HTTP en producción.
+
 ## Estado
 
 - MVP validado: ventana que carga la UI Solid en dev.
