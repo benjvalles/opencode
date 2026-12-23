@@ -26,6 +26,16 @@ bun run --cwd packages/desktop-tauri check   # cargo check del shell
 
 En dev la ventana carga `http://127.0.0.1:4444`; la app se conecta al servidor Bun en `http://127.0.0.1:4096` con `VITE_OPENCODE_PASSWORD` (ver `packages/app/src/entry.tsx`).
 
+## Sidecar del servidor
+
+El servidor se empaqueta como `externalBin` con el nombre de prueba `codigoabierto`. Para prepararlo:
+
+```sh
+bun run --cwd packages/desktop-tauri sidecar
+```
+
+El script copia el CLI de OpenCode instalado (`OPENCODE_BIN` o `opencode` del PATH) a `src-tauri/binaries/codigoabierto-<triple>`. Es el mismo binario, así que lee exactamente la misma configuración de OpenCode y no toca la instancia que tengas en marcha. El binario no se commitea: `src-tauri/binaries/` está en `.gitignore`.
+
 ## Estado
 
 - MVP validado: ventana que carga la UI Solid en dev.

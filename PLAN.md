@@ -247,4 +247,5 @@ Pendiente:
 - Limitación conocida: si la app muere abruptamente (SIGKILL), el servidor puede quedar huérfano. Mitigaciones futuras: `PR_SET_PDEATHSIG` en Linux, Job Object en Windows.
 - **Reutilización de servidor en marcha**: antes de arrancar otro, consulta `opencode service status` y `service get password`; si hay servicio, navega a él con el token. Verificado contra el servicio 2.5.1 en 49374.
 - **Menús y tray**: menú de app con Quit (`Ctrl+Q`) y tray con Show/Quit. El Quit pasa por `RunEvent::Exit` y detiene el sidecar (verificado: `stopping local server` y puerto liberado). Si no hay bus D-Bus de sesión el tray no se registra, pero el error es no fatal.
-- Siguiente bloque del shell: empaquetar el binario como `externalBin`, updater, deep links, notificaciones, terminal y panel de navegador.
+- **Sidecar empaquetado** como `externalBin` con el nombre de prueba `codigoabierto`: resolución en dev (`binaries/codigoabierto-<triple>`) y en release (junto al ejecutable), script `sidecar` para prepararlo y binario gitignored. Verificado en dev: arranca `codigoabierto … serve --port N`.
+- Siguiente bloque del shell: updater, deep links, notificaciones, terminal y panel de navegador.

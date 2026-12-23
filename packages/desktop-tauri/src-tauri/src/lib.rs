@@ -29,13 +29,28 @@ fn local_password() -> String {
     format!("{:x}{:x}", nanos, std::process::id())
 }
 
-fn binary() -> String {
-    std::env::var("OPENCODE_BIN").unwrap_or_else(|_| "opencode".into())
+/// The CLI that runs the local server: `OPENCODE_BIN` when set, the bundled
+/// `codigoabierto` sidecar otherwise (with its target-triple name in a dev
+/// build, where Tauri keeps it under `binaries/`).
+fn binary() -> std::path::PathBuf {
+    if let Ok(path) = std::env::var("OPENCODE_BIN") {
+        return path.into();
+    }
+    let exe = if cfg!(windows) { ".exe" } else { "" };
+    if cfg!(debug_assertions) {
+        return std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("binaries")
+            .join(format!("codigoabierto-{}{exe}", env!("TARGET_TRIPLE")));
+    }
+    std::env::current_exe()
+        .ok()
+        .and_then(|path| path.parent().map(|parent| parent.join(format!("codigoabierto{exe}"))))
+        .unwrap_or_else(|| format!("codigoabierto{exe}").into())
 }
 
 /// The URL of a server already running on this machine, from the CLI's own
 /// service discovery, with a one-time auth token for the Web UI.
-fn existing_server(bin: &str) -> Option<tauri::Url> {
+fn existing_server(bin: &std::path::Path) -> Option<tauri::Url> {
     let status = std::process::Command::new(bin).args(["service", "status"]).output().ok()?;
     if !status.status.success() {
         return None;
@@ -57,7 +72,7 @@ fn existing_server(bin: &str) -> Option<tauri::Url> {
 
 /// Starts `opencode serve` on a free loopback port and returns the URL the
 /// window should load, with the token the Web UI consumes once.
-fn start_server(bin: &str) -> Option<(tauri::Url, Child)> {
+fn start_server(bin: &std::path::Path) -> Option<(tauri::Url, Child)> {
     let port = free_port()?;
     let password = local_password();
     let child = std::process::Command::new(bin)
