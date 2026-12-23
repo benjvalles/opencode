@@ -12,6 +12,7 @@ use tauri::{
     Manager, RunEvent,
 };
 use tauri_plugin_deep_link::DeepLinkExt;
+use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_updater::UpdaterExt;
 
 /// The local server this shell started, killed when the app exits.
@@ -204,6 +205,7 @@ pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_deep_link::init())
+        .plugin(tauri_plugin_notification::init())
         .manage(Sidecar(Mutex::new(None)));
 
     let builder = builder.setup(|app| {
@@ -218,6 +220,14 @@ pub fn run() {
         #[cfg(any(target_os = "linux", windows))]
         if let Err(error) = app.deep_link().register_all() {
             eprintln!("opencode-tauri: deep link registration failed: {error}");
+        }
+
+        // The Web UI still uses the Web Notification API; this proves the native path.
+        if std::env::var("OPENCODE_NOTIFY_TEST").is_ok() {
+            match app.notification().builder().title("OpenCode").body("Notification test").show() {
+                Ok(()) => eprintln!("opencode-tauri: notification shown"),
+                Err(error) => eprintln!("opencode-tauri: notification failed: {error}"),
+            }
         }
 
         // Release builds check once at startup; OPENCODE_CHECK_UPDATES=1 forces it in dev.

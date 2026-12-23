@@ -251,4 +251,5 @@ Pendiente:
 - **Build de release verificada**: se generan deb, rpm, AppImage y tar.gz. El `.deb` instala `usr/bin/opencode-desktop-tauri` y `usr/bin/codigoabierto`, que coincide con la resolución en release (`current_exe().parent()`).
 - **Updater**: `tauri-plugin-updater` con pubkey de desarrollo en config (la privada fuera del repo), comprobación al inicio en release y desde el menú, y `OPENCODE_CHECK_UPDATES=1` en dev. Verificado contra un endpoint local: `up to date`.
 - **Deep links (parcial)**: `tauri-plugin-deep-link`, esquema `opencode` en config y handler que enruta `opencode://session/<id>` a la sesión dentro de la ventana. En este entorno el registro devuelve `No such file or directory` y no hay entrega por argv (sin sesión de escritorio/DBus); falta validarlo en una sesión real y añadir `single-instance`.
-- Siguiente bloque del shell: notificaciones y panel de navegador.
+- **Notificaciones (simple)**: `tauri-plugin-notification` inicializado y notificación de prueba con `OPENCODE_NOTIFY_TEST=1` (la llamada devuelve éxito; la entrega visual no se puede verificar sin sesión de escritorio/DBus). Pendiente: sustituir la Web Notification API de la UI por la nativa.
+- Siguiente bloque del shell: panel de navegador.
