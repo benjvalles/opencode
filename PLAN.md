@@ -246,4 +246,5 @@ Pendiente:
 - Probado en debug con `OPENCODE_SIDECAR=1` y `XDG_DATA_HOME` temporal: el hijo arranca, la ventana conecta al puerto y el servidor muere al terminar la app.
 - Limitación conocida: si la app muere abruptamente (SIGKILL), el servidor puede quedar huérfano. Mitigaciones futuras: `PR_SET_PDEATHSIG` en Linux, Job Object en Windows.
 - **Reutilización de servidor en marcha**: antes de arrancar otro, consulta `opencode service status` y `service get password`; si hay servicio, navega a él con el token. Verificado contra el servicio 2.5.1 en 49374.
-- Siguiente bloque del shell: empaquetar el binario como `externalBin`, menús/tray, updater, deep links, notificaciones, terminal y panel de navegador.
+- **Menús y tray**: menú de app con Quit (`Ctrl+Q`) y tray con Show/Quit. El Quit pasa por `RunEvent::Exit` y detiene el sidecar (verificado: `stopping local server` y puerto liberado). Si no hay bus D-Bus de sesión el tray no se registra, pero el error es no fatal.
+- Siguiente bloque del shell: empaquetar el binario como `externalBin`, updater, deep links, notificaciones, terminal y panel de navegador.

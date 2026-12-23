@@ -6,7 +6,11 @@ use std::{
 };
 
 use base64::{engine::general_purpose::STANDARD, Engine as _};
-use tauri::{Manager, RunEvent};
+use tauri::{
+    menu::{MenuBuilder, MenuItemBuilder},
+    tray::TrayIconBuilder,
+    Manager, RunEvent,
+};
 
 /// The local server this shell started, killed when the app exits.
 struct Sidecar(Mutex<Option<Child>>);
@@ -76,21 +80,77 @@ fn wait_until_listening(port: u16) {
     }
 }
 
+fn handle_menu(app: &tauri::AppHandle, id: &str) {
+    match id {
+        "quit" | "tray-quit" => app.exit(0),
+        "show" => {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }
+        _ => {}
+    }
+}
+
+fn setup_menu(app: &tauri::App) {
+    let quit = MenuItemBuilder::with_id("quit", "Quit OpenCode")
+        .accelerator("CmdOrCtrl+Q")
+        .build(app);
+    match quit {
+        Ok(quit) => match MenuBuilder::new(app).item(&quit).build() {
+            Ok(menu) => {
+                if let Err(error) = app.set_menu(menu) {
+                    eprintln!("opencode-tauri: app menu unavailable: {error}");
+                }
+            }
+            Err(error) => eprintln!("opencode-tauri: app menu unavailable: {error}"),
+        },
+        Err(error) => eprintln!("opencode-tauri: quit item unavailable: {error}"),
+    }
+    app.on_menu_event(|app, event| handle_menu(app, &event.id().0));
+
+    let show = MenuItemBuilder::with_id("show", "Show OpenCode").build(app);
+    let quit = MenuItemBuilder::with_id("tray-quit", "Quit").build(app);
+    let (Ok(show), Ok(quit)) = (show, quit) else {
+        eprintln!("opencode-tauri: tray menu unavailable");
+        return;
+    };
+    let Ok(menu) = MenuBuilder::new(app).items(&[&show, &quit]).build() else {
+        eprintln!("opencode-tauri: tray menu unavailable");
+        return;
+    };
+    let mut tray = TrayIconBuilder::new()
+        .menu(&menu)
+        .show_menu_on_left_click(true)
+        .on_menu_event(|app, event| handle_menu(app, &event.id().0));
+    if let Some(icon) = app.default_window_icon().cloned() {
+        tray = tray.icon(icon);
+    }
+    if let Err(error) = tray.build(app) {
+        eprintln!("opencode-tauri: tray unavailable: {error}");
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let mut builder = tauri::Builder::default().manage(Sidecar(Mutex::new(None)));
+    let builder = tauri::Builder::default().manage(Sidecar(Mutex::new(None)));
 
-    // In dev the window loads the Vite server and an already running backend, so
-    // the sidecar only starts in a release build. OPENCODE_SIDECAR=1 forces it
-    // in a debug build for testing.
-    if !cfg!(debug_assertions) || std::env::var("OPENCODE_SIDECAR").is_ok() {
-        builder = builder.setup(|app| {
+    let builder = builder.setup(|app| {
+        setup_menu(app);
+
+        // In dev the window loads the Vite server and an already running backend, so
+        // the sidecar only starts in a release build. OPENCODE_SIDECAR=1 forces it
+        // in a debug build for testing.
+        if !cfg!(debug_assertions) || std::env::var("OPENCODE_SIDECAR").is_ok() {
             let bin = binary();
-            if let Some(target) = existing_server(&bin) {
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.navigate(target);
+            if std::env::var("OPENCODE_NO_REUSE").is_err() {
+                if let Some(target) = existing_server(&bin) {
+                    if let Some(window) = app.get_webview_window("main") {
+                        let _ = window.navigate(target);
+                    }
+                    return Ok(());
                 }
-                return Ok(());
             }
             if let Some((target, child)) = start_server(&bin) {
                 if let Some(port) = target.port() {
@@ -101,9 +161,9 @@ pub fn run() {
                 }
                 *app.state::<Sidecar>().0.lock().expect("sidecar lock") = Some(child);
             }
-            Ok(())
-        });
-    }
+        }
+        Ok(())
+    });
 
     let app = builder
         .build(tauri::generate_context!())
