@@ -241,4 +241,5 @@ Pendiente:
 
 - Creado `packages/desktop-tauri` (Tauri v2): `tauri.conf.json` con `devUrl` 4444 y `frontendDist` a `packages/app/dist`, capabilities por defecto, ventana principal, `Cargo.toml`/`build.rs`/`main.rs`/`lib.rs` e iconos generados con `tauri icon` desde el icono de la app.
 - Toolchain Rust disponible (1.97.1). **Bloqueado para compilar en Linux**: faltan `pkg-config` y `libwebkit2gtk-4.1-dev` (y compañía). El README del paquete lista los paquetes exactos a instalar.
-- MVP de la fase: ventana Tauri que carga la UI Solid en dev. Después: sidecar del servidor, menús/tray, updater, deep links, notificaciones, terminal y panel de navegador.
+- MVP de la fase **validado**: `cargo check` compila (Tauri 2.13.1) y `tauri dev` abre la ventana cargando la UI Solid desde Vite (4444) y conectada al servidor 4096 con `dev-local` (conexiones del WebKitNetworkProcess comprobadas con `ss`).
+- Siguiente bloque del shell: sidecar del servidor, menús/tray, updater, deep links, notificaciones, terminal y panel de navegador.
