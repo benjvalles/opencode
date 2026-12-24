@@ -6,7 +6,7 @@ import { AppArchive } from "../src/app-archive"
 import { collectFiles } from "./files"
 
 const DEFAULT_WEB_DIR = path.resolve(import.meta.dirname, "../../desktop/target/web")
-const REQUIRED_WEB_ASSETS = ["index.html", "boot.js", "app.js", "app_bg.wasm"] as const
+const RUNE_WEB_ASSETS = ["index.html", "boot.js", "app.js", "app_bg.wasm"] as const
 
 export async function buildAppArchive(channel: string, _version: string, options?: { skipBuild?: boolean }) {
   if (options?.skipBuild) return AppArchive.encode([])
@@ -17,10 +17,13 @@ export async function buildAppArchive(channel: string, _version: string, options
       `Rune Web bundle not found at ${root}. Build packages/desktop/apps/web (cd packages/desktop && pwsh scripts/web.ps1 -NoServe), set OPENCODE_WEB_DIR, or pass --skip-web-ui for a headless build.`,
     )
   }
-  const missing = REQUIRED_WEB_ASSETS.filter((asset) => !existsSync(path.join(root, asset)))
+  // Rune emits boot.js/app.js/app_bg.wasm; a Vite/Solid build emits index.html + _assets/.
+  const isViteBundle = !existsSync(path.join(root, "app_bg.wasm")) && existsSync(path.join(root, "index.html"))
+  const required = isViteBundle ? ["index.html"] : RUNE_WEB_ASSETS
+  const missing = required.filter((asset) => !existsSync(path.join(root, asset)))
   if (missing.length > 0) {
     throw new Error(
-      `Rune Web bundle at ${root} is incomplete (missing ${missing.join(", ")}). Rebuild packages/desktop/apps/web or pass --skip-web-ui for a headless build.`,
+      `Web bundle at ${root} is incomplete (missing ${missing.join(", ")}). Rebuild the Web UI or pass --skip-web-ui for a headless build.`,
     )
   }
   return AppArchive.encode(
